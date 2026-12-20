@@ -1,15 +1,18 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <vector>
-#include <typeindex>
 #include <type_traits>
+#include <utility>
 
 #include "Component.h"
 
 class SceneObject
 {
 public:
+    explicit SceneObject(std::string name = {}) : Name(std::move(name)) {}
+
     template<typename T, typename... Args>
     T& AddComponent(Args&&... args)
     {
@@ -35,8 +38,22 @@ public:
     }
 
     template<typename T>
-    bool HasComponent() { return GetComponent<T>() != nullptr; }
+    const T* GetComponent() const
+    {
+        for (const auto& c : m_Components)
+            if (auto casted = dynamic_cast<const T*>(c.get()))
+                return casted;
 
+        return nullptr;
+    }
+
+    template<typename T>
+    bool HasComponent() const { return GetComponent<T>() != nullptr; }
+
+    std::vector<std::unique_ptr<Component>>& GetComponents() { return m_Components; }
+    const std::vector<std::unique_ptr<Component>>& GetComponents() const { return m_Components; }
+
+    std::string Name;
     bool Visible = true;
 
 private:

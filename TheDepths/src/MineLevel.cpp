@@ -99,6 +99,45 @@ bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
     if (!loadOne("mine_rail.dmesh", m_MineRail)) return false;
     if (!loadOne("tunnel_straight.dmesh", m_TunnelTile)) return false;
 
+    m_Scene.Clear();
+    m_OreObjects.clear();
+
+    size_t propId = 0;
+    size_t lightId = 0;
+    auto addModelObject = [&](const std::string& key, const glm::vec3& position,
+                              float rotationY, const glm::vec3& scale,
+                              const std::string& name = std::string()) -> SceneObject& {
+        const std::string objectName = name.empty() ? "prop-" + std::to_string(propId++) : name;
+        SceneObject& object = m_Scene.CreateObject(objectName);
+        auto* transform = object.GetComponent<TransformComponent>();
+        transform->Position = position;
+        transform->Rotation.y = rotationY;
+        transform->Scale = scale;
+        auto& render = object.AddComponent<RenderComponent>();
+        render.DMeshPtr = GetModel(key);
+        return object;
+    };
+    auto addLight = [&](const glm::vec3& position, const glm::vec3& color,
+                        float radius, float intensity, bool flickers, float phase) {
+        SceneObject& object = m_Scene.CreateObject("light-" + std::to_string(lightId++));
+        object.GetComponent<TransformComponent>()->Position = position;
+        auto& light = object.AddComponent<MineLightComponent>();
+        light.color = color;
+        light.radius = radius;
+        light.baseIntensity = intensity;
+        light.flickers = flickers;
+        light.phase = phase;
+    };
+    size_t colliderId = 0;
+    auto addCollider = [&](const AABB& bounds, bool blocksLineOfSight, bool onlyWhenDoorClosed = false) -> MineColliderComponent& {
+        SceneObject& object = m_Scene.CreateObject("collider-" + std::to_string(colliderId++));
+        auto& collider = object.AddComponent<MineColliderComponent>();
+        collider.bounds = bounds;
+        collider.blocksLineOfSight = blocksLineOfSight;
+        collider.onlyWhenElevatorDoorClosed = onlyWhenDoorClosed;
+        return collider;
+    };
+
     // Interconnected 11x11 low-poly horror mine map (6m per tile = 66m x 66m)
     // Legend:
     //  '#' = solid rock wall
@@ -129,11 +168,6 @@ bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
     m_Height = static_cast<int>(m_Grid.size());
     m_Width = static_cast<int>(m_Grid[0].size());
 
-    m_WallColliders.clear();
-    m_PropColliders.clear();
-    m_Props.clear();
-    m_Ores.clear();
-    m_Lights.clear();
     m_WalkableCells.clear();
     m_TotalOreValue = 0;
 
@@ -151,7 +185,7 @@ bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
                 AABB box;
                 box.min = { center.x - half, 0.0f, center.z - half };
                 box.max = { center.x + half, WALL_HEIGHT, center.z + half };
-                m_WallColliders.push_back(box);
+                addCollider(box, true);
                 continue;
             }
 
@@ -162,68 +196,64 @@ bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
                 m_ElevatorCenter = center;
                 m_ElevatorLeverPos = center + glm::vec3(1.25f, 1.45f, 1.25f);
                 // Gate blocks the front opening (+Z face of elevator) when closed
-                m_ElevatorDoorCollider.min = { center.x - 1.75f, 0.0f, center.z + 1.55f };
-                m_ElevatorDoorCollider.max = { center.x + 1.75f, 3.3f, center.z + 1.95f };
+                AABB doorCollider;
+                doorCollider.min = { center.x - 1.75f, 0.0f, center.z + 1.55f };
+                doorCollider.max = { center.x + 1.75f, 3.3f, center.z + 1.95f };
+                addCollider(doorCollider, false, true);
                 // Side & back walls of elevator cage
-                m_PropColliders.push_back({ { center.x - 1.92f, 0.0f, center.z - 1.92f }, { center.x - 1.65f, 3.6f, center.z + 1.85f } });
-                m_PropColliders.push_back({ { center.x + 1.65f, 0.0f, center.z - 1.92f }, { center.x + 1.92f, 3.6f, center.z + 1.85f } });
-                m_PropColliders.push_back({ { center.x - 1.85f, 0.0f, center.z - 1.92f }, { center.x + 1.85f, 3.6f, center.z - 1.65f } });
+                addCollider({ { center.x - 1.92f, 0.0f, center.z - 1.92f }, { center.x - 1.65f, 3.6f, center.z + 1.85f } }, false);
+                addCollider({ { center.x + 1.65f, 0.0f, center.z - 1.92f }, { center.x + 1.92f, 3.6f, center.z + 1.85f } }, false);
+                addCollider({ { center.x - 1.85f, 0.0f, center.z - 1.92f }, { center.x + 1.85f, 3.6f, center.z - 1.65f } }, false);
 
                 // Warm overhead shaft light + green beacon
-                m_Lights.push_back({ center + glm::vec3(0.0f, 3.15f, 0.0f), { 0.85f, 0.96f, 0.80f }, 16.0f, 1.15f, false, 0.0f });
+                addLight(center + glm::vec3(0.0f, 3.15f, 0.0f),
+                         { 0.85f, 0.96f, 0.80f }, 16.0f, 1.15f, false, 0.0f);
             }
             else if (ch == 'P')
             {
                 m_PlayerSpawn = center;
-                m_Props.push_back({ "mine_rail", center, 0.0f, { 1.0f, 1.0f, 1.0f } });
-                m_Props.push_back({ "support_pillar", center + glm::vec3(0.0f, 0.0f, 2.2f), 0.0f, { 1.0f, 1.0f, 1.0f } });
+                addModelObject("mine_rail", center, 0.0f, glm::vec3(1.0f));
+                addModelObject("support_pillar", center + glm::vec3(0.0f, 0.0f, 2.2f), 0.0f, glm::vec3(1.0f));
             }
             else if (ch == 'R')
             {
-                m_Props.push_back({ "mine_rail", center, 0.0f, { 1.0f, 1.0f, 1.0f } });
+                addModelObject("mine_rail", center, 0.0f, glm::vec3(1.0f));
                 if (gz == 6)
-                    m_Props.push_back({ "support_pillar", center, 0.0f, { 1.0f, 1.0f, 1.0f } });
+                    addModelObject("support_pillar", center, 0.0f, glm::vec3(1.0f));
             }
             else if (ch == 'L')
             {
-                m_Props.push_back({ "ceiling_lamp", center + glm::vec3(0.0f, WALL_HEIGHT, 0.0f), 0.0f, { 1.0f, 1.0f, 1.0f } });
-                m_Props.push_back({ "support_pillar", center + glm::vec3(0.0f, 0.0f, 0.0f), (gx % 2 == 0) ? 1.5708f : 0.0f, { 1.0f, 1.0f, 1.0f } });
-                MineLight light;
-                light.position = center + glm::vec3(0.0f, WALL_HEIGHT - 0.85f, 0.0f);
-                light.color = { 1.0f, 0.68f, 0.30f };
-                light.radius = 14.5f;
-                light.baseIntensity = 1.05f;
-                light.flickers = ((gx + gz) % 2 == 0);
-                light.phase = static_cast<float>(gx * 3 + gz * 7);
-                m_Lights.push_back(light);
+                addModelObject("ceiling_lamp", center + glm::vec3(0.0f, WALL_HEIGHT, 0.0f), 0.0f, glm::vec3(1.0f));
+                addModelObject("support_pillar", center, (gx % 2 == 0) ? 1.5708f : 0.0f, glm::vec3(1.0f));
+                addLight(center + glm::vec3(0.0f, WALL_HEIGHT - 0.85f, 0.0f),
+                         { 1.0f, 0.68f, 0.30f }, 14.5f, 1.05f,
+                         ((gx + gz) % 2 == 0), static_cast<float>(gx * 3 + gz * 7));
             }
             else if (ch == 'G' || ch == 'K')
             {
                 bool isCrystal = (ch == 'K');
                 const auto& meta = isCrystal ? m_OreCrystal->GetMeta() : m_OreGold->GetMeta();
-                MineOreNode node;
-                node.id = oreId++;
-                node.position = center;
-                node.rotationY = static_cast<float>((gx * 57 + gz * 91) % 360) * 0.0174533f;
-                node.scale = isCrystal ? 1.15f : 1.05f;
-                node.isCrystal = isCrystal;
-                node.maxHits = meta.maxHits > 0 ? meta.maxHits : (isCrystal ? 4 : 3);
-                node.hitsRemaining = node.maxHits;
-                node.oreValue = meta.oreValue > 0 ? meta.oreValue : (isCrystal ? 2 : 1);
-                node.noiseRadius = meta.noiseRadius > 0.0f ? meta.noiseRadius : (isCrystal ? 34.0f : 24.0f);
-                node.collider.min = center + glm::vec3(-0.82f, 0.0f, -0.82f);
-                node.collider.max = center + glm::vec3( 0.82f, 1.55f,  0.82f);
-                m_Ores.push_back(node);
-                m_TotalOreValue += node.oreValue;
+                const int id = oreId++;
+                const float rotationY = static_cast<float>((gx * 57 + gz * 91) % 360) * 0.0174533f;
+                const float scale = isCrystal ? 1.15f : 1.05f;
+                SceneObject& oreObject = addModelObject(
+                    isCrystal ? "ore_vein_crystal" : "ore_vein_gold",
+                    center, rotationY, glm::vec3(scale), "ore-" + std::to_string(id));
+                auto& ore = oreObject.AddComponent<MineOreComponent>();
+                ore.id = id;
+                ore.isCrystal = isCrystal;
+                ore.maxHits = meta.maxHits > 0 ? meta.maxHits : (isCrystal ? 4 : 3);
+                ore.hitsRemaining = ore.maxHits;
+                ore.oreValue = meta.oreValue > 0 ? meta.oreValue : (isCrystal ? 2 : 1);
+                ore.noiseRadius = meta.noiseRadius > 0.0f ? meta.noiseRadius : (isCrystal ? 34.0f : 24.0f);
+                ore.collider.min = center + glm::vec3(-0.82f, 0.0f, -0.82f);
+                ore.collider.max = center + glm::vec3(0.82f, 1.55f, 0.82f);
+                m_OreObjects.push_back(&oreObject);
+                m_TotalOreValue += ore.oreValue;
 
-                m_Lights.push_back({
-                    center + glm::vec3(0.0f, 1.1f, 0.0f),
-                    isCrystal ? glm::vec3(0.18f, 0.78f, 0.95f) : glm::vec3(0.95f, 0.68f, 0.16f),
-                    isCrystal ? 7.5f : 5.5f,
-                    isCrystal ? 0.85f : 0.60f,
-                    false,
-                    0.0f
-                });
+                addLight(center + glm::vec3(0.0f, 1.1f, 0.0f),
+                         isCrystal ? glm::vec3(0.18f, 0.78f, 0.95f) : glm::vec3(0.95f, 0.68f, 0.16f),
+                         isCrystal ? 7.5f : 5.5f, isCrystal ? 0.85f : 0.60f, false, 0.0f);
             }
             else if (ch == 'C')
             {
@@ -232,38 +262,56 @@ bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
             else if (ch == 'B')
             {
                 glm::vec3 p = center + glm::vec3(1.6f, 0.0f, -1.3f);
-                m_Props.push_back({ "mine_crate", p, 0.35f, { 1.0f, 1.0f, 1.0f } });
-                m_Props.push_back({ "mine_crate", p + glm::vec3(-0.95f, 0.0f, 0.25f), -0.25f, { 0.88f, 0.88f, 0.88f } });
-                m_PropColliders.push_back({ p + glm::vec3(-1.4f, 0.0f, -0.5f), p + glm::vec3(0.55f, 1.0f, 0.65f) });
+                SceneObject& crate = addModelObject("mine_crate", p, 0.35f, glm::vec3(1.0f));
+                addModelObject("mine_crate", p + glm::vec3(-0.95f, 0.0f, 0.25f), -0.25f, glm::vec3(0.88f));
+                AABB crateBounds;
+                crateBounds.min = p + glm::vec3(-1.4f, 0.0f, -0.5f);
+                crateBounds.max = p + glm::vec3(0.55f, 1.0f, 0.65f);
+                auto& crateCollider = crate.AddComponent<MineColliderComponent>();
+                crateCollider.bounds = crateBounds;
             }
             else if (ch == 'S')
             {
                 glm::vec3 p = center + glm::vec3(-1.7f, 0.0f, 1.5f);
-                m_Props.push_back({ "stalagmite", p, 0.8f, { 1.1f, 1.25f, 1.1f } });
-                m_PropColliders.push_back({ p + glm::vec3(-0.6f, 0.0f, -0.6f), p + glm::vec3(0.6f, 1.8f, 0.6f) });
+                SceneObject& stalagmite = addModelObject("stalagmite", p, 0.8f, { 1.1f, 1.25f, 1.1f });
+                auto& stalagmiteCollider = stalagmite.AddComponent<MineColliderComponent>();
+                stalagmiteCollider.bounds.min = p + glm::vec3(-0.6f, 0.0f, -0.6f);
+                stalagmiteCollider.bounds.max = p + glm::vec3(0.6f, 1.8f, 0.6f);
             }
         }
     }
 
     // Add a couple of atmospheric support arches in side tunnels
-    m_Props.push_back({ "support_pillar", GridToWorld(1, 4, 0.0f), 0.0f, { 1.0f, 1.0f, 1.0f } });
-    m_Props.push_back({ "support_pillar", GridToWorld(9, 4, 0.0f), 0.0f, { 1.0f, 1.0f, 1.0f } });
+    addModelObject("support_pillar", GridToWorld(1, 4, 0.0f), 0.0f, glm::vec3(1.0f));
+    addModelObject("support_pillar", GridToWorld(9, 4, 0.0f), 0.0f, glm::vec3(1.0f));
 
     BuildCaveMesh();
+    SceneObject& cave = m_Scene.CreateObject("cave-shell");
+    auto& caveRender = cave.AddComponent<RenderComponent>();
+    caveRender.DMeshPtr = m_CaveShell.get();
+    caveRender.UseDMeshEmissive = false;
+
+    addModelObject("elevator_cage", m_ElevatorCenter, 0.0f, glm::vec3(1.0f), "elevator-cage");
+    addModelObject("elevator_door", m_ElevatorCenter + glm::vec3(0.0f, 0.0f, 1.76f),
+                   0.0f, glm::vec3(1.0f), "elevator-door");
+    SceneObject& pickaxe = addModelObject("pickaxe", glm::vec3(0.0f), 0.0f, glm::vec3(0.68f), "pickaxe-viewmodel");
+    pickaxe.GetComponent<RenderComponent>()->RenderInScene = false;
+
     std::cout << "[MineLevel] Built " << m_Width << "x" << m_Height << " mine ("
-              << m_Ores.size() << " ore nodes, total ore=" << m_TotalOreValue
-              << ", " << m_Lights.size() << " lights)\n";
+              << m_OreObjects.size() << " ore nodes, total ore=" << m_TotalOreValue
+              << ", " << lightId << " lights)\n";
     return true;
 }
 
 void MineLevel::ResetOres()
 {
-    for (auto& o : m_Ores)
+    for (SceneObject* object : m_OreObjects)
     {
-        o.depleted = false;
-        o.hitsRemaining = o.maxHits;
-        o.hitFlash = 0.0f;
-        o.shakeTimer = 0.0f;
+        auto* o = object->GetComponent<MineOreComponent>();
+        o->depleted = false;
+        o->hitsRemaining = o->maxHits;
+        o->hitFlash = 0.0f;
+        o->shakeTimer = 0.0f;
     }
 }
 
@@ -397,14 +445,18 @@ glm::ivec2 MineLevel::WorldToGrid(const glm::vec3& pos) const
 glm::vec3 MineLevel::ResolveCircleCollision(const glm::vec3& currentPos, const glm::vec3& desiredPos, float radius, bool doorClosed) const
 {
     auto collides = [&](const glm::vec3& p) -> bool {
-        for (const auto& box : m_WallColliders)
-            if (box.IntersectsCircleXZ(p, radius)) return true;
-        for (const auto& box : m_PropColliders)
-            if (box.IntersectsCircleXZ(p, radius)) return true;
-        for (const auto& ore : m_Ores)
-            if (!ore.depleted && ore.collider.IntersectsCircleXZ(p, radius)) return true;
-        if (doorClosed && m_ElevatorDoorCollider.IntersectsCircleXZ(p, radius))
-            return true;
+        for (const auto& object : m_Scene.GetObjects())
+        {
+            const auto* collider = object->GetComponent<MineColliderComponent>();
+            if (collider && collider->blocksPlayer &&
+                (!collider->onlyWhenElevatorDoorClosed || doorClosed) &&
+                collider->bounds.IntersectsCircleXZ(p, radius))
+                return true;
+
+            const auto* ore = object->GetComponent<MineOreComponent>();
+            if (ore && !ore->depleted && ore->collider.IntersectsCircleXZ(p, radius))
+                return true;
+        }
         return false;
     };
 
@@ -427,9 +479,11 @@ bool MineLevel::HasLineOfSight(const glm::vec3& from, const glm::vec3& to) const
     if (dist < 0.05f) return true;
     glm::vec3 dir = delta / dist;
     float hitT = 0.0f;
-    for (const auto& box : m_WallColliders)
+    for (const auto& object : m_Scene.GetObjects())
     {
-        if (RayIntersectsAABB(from, dir, box, dist, hitT))
+        const auto* collider = object->GetComponent<MineColliderComponent>();
+        if (collider && collider->blocksLineOfSight &&
+            RayIntersectsAABB(from, dir, collider->bounds, dist, hitT))
             return false;
     }
     return true;
@@ -439,11 +493,12 @@ bool MineLevel::RaycastOre(const glm::vec3& origin, const glm::vec3& dir, float 
 {
     outOreIndex = -1;
     outHitDist = FLT_MAX;
-    for (size_t i = 0; i < m_Ores.size(); ++i)
+    for (size_t i = 0; i < m_OreObjects.size(); ++i)
     {
-        if (m_Ores[i].depleted) continue;
+        const auto* ore = m_OreObjects[i]->GetComponent<MineOreComponent>();
+        if (ore->depleted) continue;
         float t = 0.0f;
-        if (RayIntersectsAABB(origin, dir, m_Ores[i].collider, maxDist, t) && t < outHitDist)
+        if (RayIntersectsAABB(origin, dir, ore->collider, maxDist, t) && t < outHitDist)
         {
             outHitDist = t;
             outOreIndex = static_cast<int>(i);
@@ -453,9 +508,11 @@ bool MineLevel::RaycastOre(const glm::vec3& origin, const glm::vec3& dir, float 
     if (outOreIndex >= 0)
     {
         float wt = 0.0f;
-        for (const auto& box : m_WallColliders)
+        for (const auto& object : m_Scene.GetObjects())
         {
-            if (RayIntersectsAABB(origin, dir, box, outHitDist, wt))
+            const auto* collider = object->GetComponent<MineColliderComponent>();
+            if (collider && collider->blocksLineOfSight &&
+                RayIntersectsAABB(origin, dir, collider->bounds, outHitDist, wt))
             {
                 outOreIndex = -1;
                 return false;

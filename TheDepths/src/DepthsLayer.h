@@ -22,24 +22,6 @@ enum class GamePhase
     EXTRACTED
 };
 
-enum class ElevatorPhase
-{
-    LOCKED,      // Player needs more ore
-    READY,       // Quota met, press E at shaft to call
-    ARRIVING,    // Warning bell rung, 10s holdout timer
-    OPEN,        // Door open, step inside and press E to ascend
-    ASCENDING    // Gate closed, rising out of the shaft
-};
-
-struct SparkParticle
-{
-    glm::vec3 pos{ 0.0f };
-    glm::vec3 vel{ 0.0f };
-    glm::vec3 color{ 1.0f, 0.8f, 0.25f };
-    float life = 0.0f;
-    float maxLife = 0.5f;
-};
-
 class DepthsLayer : public Layer
 {
 public:
@@ -72,6 +54,10 @@ private:
     glm::vec3 GetCameraRight() const;
     glm::mat4 GetViewMatrix() const;
     glm::mat4 GetProjectionMatrix() const;
+    MinePlayerComponent& GetPlayer();
+    const MinePlayerComponent& GetPlayer() const;
+    TransformComponent& GetPlayerTransform();
+    const TransformComponent& GetPlayerTransform() const;
 
     Application* m_App = nullptr;
     std::string m_AssetsDir;
@@ -83,50 +69,31 @@ private:
     unsigned int m_ParticleVBO = 0;
 
     MineLevel m_Level;
-    CreatureAI m_Creature;
+    SceneObject* m_PlayerObject = nullptr;
+    SceneObject* m_CreatureObject = nullptr;
+    SceneObject* m_ElevatorCageObject = nullptr;
+    SceneObject* m_ElevatorDoorObject = nullptr;
+    SceneObject* m_PickaxeObject = nullptr;
+    MinePlayerComponent* m_Player = nullptr;
+    CreatureAI* m_Creature = nullptr;
+    MineElevatorComponent* m_Elevator = nullptr;
+    MinePickaxeComponent* m_Pickaxe = nullptr;
     SoundEngine m_Audio;
     bool m_LoadFailed = false;
     std::string m_LoadError;
 
     // Game state
     GamePhase m_Phase = GamePhase::TITLE;
-    ElevatorPhase m_ElevatorPhase = ElevatorPhase::LOCKED;
     int m_OreCollected = 0;
     int m_OreQuota = 6;
-    float m_ElevatorTimer = 0.0f;
-    float m_ElevatorY = 0.0f;
-    float m_ElevatorDoorOpen = 0.0f; // 0 = closed, 1 = open
     float m_RunTime = 0.0f;
     float m_EndDelay = 0.0f;
 
-    // Player state
-    glm::vec3 m_PlayerPos{ 0.0f };
-    float m_Yaw = -90.0f;
-    float m_Pitch = 0.0f;
-    float m_EyeHeight = 1.68f;
-    float m_CurrentEyeHeight = 1.68f;
-    float m_HeadBobPhase = 0.0f;
-    float m_FootstepAccum = 0.0f;
-    float m_Stamina = 1.0f;
-    bool m_IsCrouching = false;
-    bool m_IsSprinting = false;
-    bool m_FlashlightOn = true;
-    float m_FlashlightFlicker = 1.0f;
-    float m_ScreenShake = 0.0f;
-
     // Pickaxe & Mining
-    float m_SwingTimer = 0.0f;
-    float m_SwingDuration = 0.42f;
-    bool m_SwingHitDone = false;
-    int m_TargetOreIdx = -1;
-    bool m_NearElevatorLever = false;
     float m_NoiseLevel = 0.0f;
     std::string m_LastNoiseLabel;
     float m_LastNoiseTimer = 0.0f;
     float m_HeartbeatTimer = 0.0f;
-
-    // Particles
-    std::vector<SparkParticle> m_Particles;
 
     // F2 Asset Pipeline Inspector Mode
     bool m_InspectorMode = false;

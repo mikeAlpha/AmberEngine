@@ -1,67 +1,14 @@
 #pragma once
 
+#include "MineSceneComponents.h"
+#include "Scene/Scene.h"
+
 #include <glm/glm.hpp>
 #include <memory>
 #include <string>
 #include <vector>
 
 class DMeshModel;
-
-struct AABB
-{
-    glm::vec3 min{ 0.0f };
-    glm::vec3 max{ 0.0f };
-
-    bool ContainsXZ(const glm::vec3& p, float radius = 0.0f) const
-    {
-        return p.x + radius > min.x && p.x - radius < max.x &&
-               p.z + radius > min.z && p.z - radius < max.z;
-    }
-
-    bool IntersectsCircleXZ(const glm::vec3& p, float radius) const
-    {
-        float cx = glm::clamp(p.x, min.x, max.x);
-        float cz = glm::clamp(p.z, min.z, max.z);
-        float dx = p.x - cx;
-        float dz = p.z - cz;
-        return (dx * dx + dz * dz) < (radius * radius);
-    }
-};
-
-struct MineOreNode
-{
-    int id = 0;
-    glm::vec3 position{ 0.0f };
-    float rotationY = 0.0f;
-    float scale = 1.0f;
-    bool isCrystal = false;
-    int hitsRemaining = 3;
-    int maxHits = 3;
-    int oreValue = 1;
-    float noiseRadius = 24.0f;
-    bool depleted = false;
-    float hitFlash = 0.0f;
-    float shakeTimer = 0.0f;
-    AABB collider;
-};
-
-struct MinePropInstance
-{
-    std::string modelKey;
-    glm::vec3 position{ 0.0f };
-    float rotationY = 0.0f;
-    glm::vec3 scale{ 1.0f };
-};
-
-struct MineLight
-{
-    glm::vec3 position{ 0.0f };
-    glm::vec3 color{ 1.0f, 0.72f, 0.35f };
-    float radius = 14.0f;
-    float baseIntensity = 1.0f;
-    bool flickers = false;
-    float phase = 0.0f;
-};
 
 class MineLevel
 {
@@ -71,6 +18,9 @@ public:
 
     bool Build(const std::string& assetsDir, std::string* outError = nullptr);
     void ResetOres();
+    Scene& GetScene() { return m_Scene; }
+    const Scene& GetScene() const { return m_Scene; }
+    const std::vector<SceneObject*>& GetOreObjects() const { return m_OreObjects; }
 
     bool IsSolidAt(int gx, int gz) const;
     bool IsInsideGrid(int gx, int gz) const;
@@ -93,12 +43,6 @@ public:
 
     DMeshModel* GetCaveShell() const { return m_CaveShell.get(); }
     DMeshModel* GetModel(const std::string& key) const;
-    const std::vector<MinePropInstance>& GetProps() const { return m_Props; }
-    std::vector<MineOreNode>& GetOres() { return m_Ores; }
-    const std::vector<MineOreNode>& GetOres() const { return m_Ores; }
-    const std::vector<MineLight>& GetLights() const { return m_Lights; }
-    const std::vector<AABB>& GetWallColliders() const { return m_WallColliders; }
-    const AABB& GetElevatorDoorCollider() const { return m_ElevatorDoorCollider; }
     int GetTotalOreValueAvailable() const { return m_TotalOreValue; }
     std::vector<std::pair<std::string, DMeshModel*>> GetAllLoadedModels() const;
 
@@ -129,12 +73,7 @@ private:
     std::unique_ptr<DMeshModel> m_MineRail;
     std::unique_ptr<DMeshModel> m_TunnelTile;
 
-    std::vector<AABB> m_WallColliders;
-    std::vector<AABB> m_PropColliders;
-    AABB m_ElevatorDoorCollider;
-
-    std::vector<MinePropInstance> m_Props;
-    std::vector<MineOreNode> m_Ores;
-    std::vector<MineLight> m_Lights;
+    Scene m_Scene;
+    std::vector<SceneObject*> m_OreObjects;
     std::vector<glm::ivec2> m_WalkableCells;
 };

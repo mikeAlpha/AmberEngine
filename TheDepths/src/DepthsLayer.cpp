@@ -91,6 +91,25 @@ void DepthsLayer::OnAttach()
     }
 
     m_InspectorModels = m_Level.GetAllLoadedModels();
+    Scene& scene = m_Level.GetScene();
+    m_PlayerObject = &scene.CreateObject("player");
+    m_Player = &m_PlayerObject->AddComponent<MinePlayerComponent>();
+
+    m_CreatureObject = &scene.CreateObject("creature");
+    m_Creature = &m_CreatureObject->AddComponent<CreatureAI>();
+    auto& creatureRender = m_CreatureObject->AddComponent<RenderComponent>();
+    creatureRender.DMeshPtr = m_Level.GetModel("creature");
+
+    m_ElevatorCageObject = scene.FindObject("elevator-cage");
+    m_ElevatorDoorObject = scene.FindObject("elevator-door");
+    m_PickaxeObject = scene.FindObject("pickaxe-viewmodel");
+    m_Elevator = &m_ElevatorCageObject->AddComponent<MineElevatorComponent>();
+    m_Pickaxe = &m_PickaxeObject->AddComponent<MinePickaxeComponent>();
+    for (const auto& object : scene.GetObjects())
+    {
+        if (auto* render = object->GetComponent<RenderComponent>())
+            render->ShaderPtr = m_WorldShader.get();
+    }
     RestartGame();
     m_Phase = GamePhase::TITLE;
     Window::ToggleCursor(true);
@@ -107,32 +126,45 @@ void DepthsLayer::OnDetach()
 void DepthsLayer::RestartGame()
 {
     m_Level.ResetOres();
-    m_PlayerPos = m_Level.GetPlayerSpawn();
-    m_Yaw = 90.0f; // Face south (+Z) into the mine haulage gallery
-    m_Pitch = -2.0f;
-    m_CurrentEyeHeight = m_EyeHeight;
-    m_Stamina = 1.0f;
-    m_IsCrouching = false;
-    m_IsSprinting = false;
-    m_FlashlightOn = true;
-    m_ScreenShake = 0.0f;
-    m_SwingTimer = 0.0f;
-    m_SwingHitDone = false;
+    GetPlayerTransform().Position = m_Level.GetPlayerSpawn();
+    GetPlayer().yaw = 90.0f; // Face south (+Z) into the mine haulage gallery
+    GetPlayer().pitch = -2.0f;
+    GetPlayer().currentEyeHeight = GetPlayer().eyeHeight;
+    GetPlayer().stamina = 1.0f;
+    GetPlayer().isCrouching = false;
+    GetPlayer().isSprinting = false;
+    GetPlayer().nearElevatorLever = false;
+    GetPlayer().flashlightOn = true;
+    GetPlayer().screenShake = 0.0f;
+    GetPlayer().headBobPhase = 0.0f;
+    GetPlayer().footstepAccum = 0.0f;
+    m_Pickaxe->swingTimer = 0.0f;
+    m_Pickaxe->swingHitDone = false;
+    m_Pickaxe->targetOreIndex = -1;
 
     m_OreCollected = 0;
     m_OreQuota = std::min(6, m_Level.GetTotalOreValueAvailable());
-    m_ElevatorPhase = ElevatorPhase::LOCKED;
-    m_ElevatorTimer = 0.0f;
-    m_ElevatorY = 0.0f;
-    m_ElevatorDoorOpen = 0.0f;
+    m_Elevator->phase = ElevatorPhase::LOCKED;
+    m_Elevator->timer = 0.0f;
+    m_Elevator->height = 0.0f;
+    m_Elevator->doorOpen = 0.0f;
+    m_ElevatorCageObject->GetComponent<TransformComponent>()->Position = m_Level.GetElevatorCenter();
+    m_ElevatorDoorObject->GetComponent<TransformComponent>()->Position =
+        m_Level.GetElevatorCenter() + glm::vec3(0.0f, 0.0f, 1.76f);
     m_RunTime = 0.0f;
     m_EndDelay = 0.0f;
     m_NoiseLevel = 0.0f;
     m_LastNoiseTimer = 0.0f;
     m_HeartbeatTimer = 0.0f;
-    m_Particles.clear();
+    Scene& scene = m_Level.GetScene();
+    std::vector<SceneObject*> expiredParticles;
+    for (const auto& object : scene.GetObjects())
+        if (object->HasComponent<SparkParticleComponent>())
+            expiredParticles.push_back(object.get());
+    for (SceneObject* object : expiredParticles)
+        scene.DestroyObject(object);
 
-    m_Creature.Reset(m_Level.GetCreatureSpawn());
+    m_Creature->Reset(m_Level.GetCreatureSpawn());
     m_Phase = GamePhase::PLAYING;
     Window::ToggleCursor(false);
     Window::ResetMouseTracking();
@@ -143,25 +175,27 @@ void DepthsLayer::EmitNoise(const glm::vec3& pos, float radius, float loudness, 
     m_NoiseLevel = std::max(m_NoiseLevel, std::clamp(loudness, 0.0f, 1.0f));
     m_LastNoiseLabel = label;
     m_LastNoiseTimer = 1.4f;
-    m_Creature.NotifySound({ pos, radius, loudness, label }, m_Level, m_Audio);
+    m_Creature->NotifySound({ pos, radius, loudness, label }, m_Level, m_Audio);
 }
 
 glm::vec3 DepthsLayer::GetCameraPos() const
 {
-    float bobY = std::sin(m_HeadBobPhase) * (m_IsSprinting ? 0.085f : (m_IsCrouching ? 0.025f : 0.045f));
+    const MinePlayerComponent& player = GetPlayer();
+    const glm::vec3& playerPosition = GetPlayerTransform().Position;
+    float bobY = std::sin(player.headBobPhase) * (player.isSprinting ? 0.085f : (player.isCrouching ? 0.025f : 0.045f));
     glm::vec3 shake{ 0.0f };
-    if (m_ScreenShake > 0.001f)
+    if (player.screenShake > 0.001f)
     {
-        shake.x = RandSigned() * m_ScreenShake * 0.12f;
-        shake.y = RandSigned() * m_ScreenShake * 0.12f;
+        shake.x = RandSigned() * player.screenShake * 0.12f;
+        shake.y = RandSigned() * player.screenShake * 0.12f;
     }
-    return { m_PlayerPos.x + shake.x, m_PlayerPos.y + m_CurrentEyeHeight + bobY + shake.y + m_ElevatorY, m_PlayerPos.z };
+    return { playerPosition.x + shake.x, playerPosition.y + player.currentEyeHeight + bobY + shake.y + m_Elevator->height, playerPosition.z };
 }
 
 glm::vec3 DepthsLayer::GetCameraForward() const
 {
-    float yr = glm::radians(m_Yaw);
-    float pr = glm::radians(m_Pitch);
+    float yr = glm::radians(GetPlayer().yaw);
+    float pr = glm::radians(GetPlayer().pitch);
     return glm::normalize(glm::vec3(std::cos(yr) * std::cos(pr), std::sin(pr), std::sin(yr) * std::cos(pr)));
 }
 
@@ -180,6 +214,26 @@ glm::mat4 DepthsLayer::GetProjectionMatrix() const
 {
     float aspect = m_App ? m_App->GetWindow().GetAspectRatio() : 16.0f / 9.0f;
     return glm::perspective(glm::radians(72.0f), aspect, 0.08f, 120.0f);
+}
+
+MinePlayerComponent& DepthsLayer::GetPlayer()
+{
+    return *m_Player;
+}
+
+const MinePlayerComponent& DepthsLayer::GetPlayer() const
+{
+    return *m_Player;
+}
+
+TransformComponent& DepthsLayer::GetPlayerTransform()
+{
+    return *m_PlayerObject->GetComponent<TransformComponent>();
+}
+
+const TransformComponent& DepthsLayer::GetPlayerTransform() const
+{
+    return *m_PlayerObject->GetComponent<TransformComponent>();
 }
 
 void DepthsLayer::OnUpdate(float dt)
@@ -215,8 +269,8 @@ void DepthsLayer::OnUpdate(float dt)
     if (m_Phase == GamePhase::TITLE)
     {
         // Slowly drift idle preview in the dark mine shaft
-        m_Yaw = 90.0f + std::sin(Time::ElapsedTime * 0.25f) * 18.0f;
-        m_Pitch = -4.0f + std::sin(Time::ElapsedTime * 0.4f) * 2.5f;
+        GetPlayer().yaw = 90.0f + std::sin(Time::ElapsedTime * 0.25f) * 18.0f;
+        GetPlayer().pitch = -4.0f + std::sin(Time::ElapsedTime * 0.4f) * 2.5f;
         if (Input::IsKeyJustPressed(GLFW_KEY_ENTER) || Input::IsKeyJustPressed(GLFW_KEY_SPACE))
             RestartGame();
         RenderWorld();
@@ -226,7 +280,7 @@ void DepthsLayer::OnUpdate(float dt)
     if (m_Phase == GamePhase::CAUGHT || m_Phase == GamePhase::EXTRACTED)
     {
         m_EndDelay += dt;
-        m_ScreenShake = std::max(0.0f, m_ScreenShake - dt * 1.2f);
+        GetPlayer().screenShake = std::max(0.0f, GetPlayer().screenShake - dt * 1.2f);
         if (Input::IsKeyJustPressed(GLFW_KEY_R) || (m_EndDelay > 1.0f && Input::IsKeyJustPressed(GLFW_KEY_ENTER)))
             RestartGame();
         RenderWorld();
@@ -258,15 +312,15 @@ void DepthsLayer::OnUpdate(float dt)
     m_RunTime += dt;
     m_NoiseLevel = std::max(0.0f, m_NoiseLevel - dt * 0.55f);
     if (m_LastNoiseTimer > 0.0f) m_LastNoiseTimer -= dt;
-    m_ScreenShake = std::max(0.0f, m_ScreenShake - dt * 2.2f);
+    GetPlayer().screenShake = std::max(0.0f, GetPlayer().screenShake - dt * 2.2f);
 
     // Subtle horror headlamp flicker
-    float cDist = glm::length(m_Creature.GetPosition() - m_PlayerPos);
+    float cDist = glm::length(m_Creature->GetPosition() - GetPlayerTransform().Position);
     float fearFlicker = (cDist < 12.0f) ? (1.0f - cDist / 12.0f) * 0.55f : 0.0f;
     float baseWave = 0.94f + 0.06f * std::sin(m_RunTime * 19.0f) * std::sin(m_RunTime * 7.3f);
-    m_FlashlightFlicker = baseWave;
+    GetPlayer().flashlightFlicker = baseWave;
     if (fearFlicker > 0.05f && std::sin(m_RunTime * 41.0f) > 0.65f)
-        m_FlashlightFlicker *= (1.0f - fearFlicker);
+        GetPlayer().flashlightFlicker *= (1.0f - fearFlicker);
 
     UpdatePlayer(dt);
     UpdateMining(dt);
@@ -275,8 +329,8 @@ void DepthsLayer::OnUpdate(float dt)
 
     // Heartbeat based on proximity & chase state
     float threat = std::clamp(1.0f - (cDist / 22.0f), 0.0f, 1.0f);
-    if (m_Creature.GetState() == CreatureState::CHASE) threat = std::max(threat, 0.78f);
-    if (threat > 0.15f && m_ElevatorPhase != ElevatorPhase::ASCENDING)
+    if (m_Creature->GetState() == CreatureState::CHASE) threat = std::max(threat, 0.78f);
+    if (threat > 0.15f && m_Elevator->phase != ElevatorPhase::ASCENDING)
     {
         m_HeartbeatTimer -= dt;
         if (m_HeartbeatTimer <= 0.0f)
@@ -287,15 +341,15 @@ void DepthsLayer::OnUpdate(float dt)
     }
 
     // Update creature AI (unless player already ascending to safety!)
-    if (m_ElevatorPhase != ElevatorPhase::ASCENDING)
+    if (m_Elevator->phase != ElevatorPhase::ASCENDING)
     {
         bool caught = false;
-        m_Creature.Update(dt, m_PlayerPos, m_IsCrouching, m_FlashlightOn, m_Level, m_Audio, caught);
+        m_Creature->Update(dt, *m_PlayerObject, GetPlayer().isCrouching, GetPlayer().flashlightOn, m_Level, m_Audio, caught);
         if (caught)
         {
             m_Phase = GamePhase::CAUGHT;
             m_EndDelay = 0.0f;
-            m_ScreenShake = 1.25f;
+            GetPlayer().screenShake = 1.25f;
             m_Audio.PlayCreatureScream();
             Window::ToggleCursor(true);
         }
@@ -306,25 +360,28 @@ void DepthsLayer::OnUpdate(float dt)
 
 void DepthsLayer::UpdatePlayer(float dt)
 {
-    if (m_ElevatorPhase == ElevatorPhase::ASCENDING)
+    if (m_Elevator->phase == ElevatorPhase::ASCENDING)
         return;
+
+    MinePlayerComponent& player = GetPlayer();
+    glm::vec3& playerPos = GetPlayerTransform().Position;
 
     // Mouse look
     const float sensitivity = 0.12f;
-    m_Yaw += Input::GetMouseDX() * sensitivity;
-    m_Pitch += Input::GetMouseDY() * sensitivity;
-    m_Pitch = glm::clamp(m_Pitch, -82.0f, 82.0f);
+    player.yaw += Input::GetMouseDX() * sensitivity;
+    player.pitch += Input::GetMouseDY() * sensitivity;
+    player.pitch = glm::clamp(player.pitch, -82.0f, 82.0f);
 
     // Headlamp toggle
     if (Input::IsKeyJustPressed(GLFW_KEY_F))
     {
-        m_FlashlightOn = !m_FlashlightOn;
-        m_Audio.PlayFlashlightClick(m_FlashlightOn);
+        player.flashlightOn = !player.flashlightOn;
+        m_Audio.PlayFlashlightClick(player.flashlightOn);
     }
 
     // Crouch / Sprint
-    m_IsCrouching = Input::IsKeyPressed(GLFW_KEY_C) || Input::IsKeyPressed(GLFW_KEY_LEFT_CONTROL);
-    bool wantSprint = Input::IsKeyPressed(GLFW_KEY_LEFT_SHIFT) && !m_IsCrouching;
+    player.isCrouching = Input::IsKeyPressed(GLFW_KEY_C) || Input::IsKeyPressed(GLFW_KEY_LEFT_CONTROL);
+    bool wantSprint = Input::IsKeyPressed(GLFW_KEY_LEFT_SHIFT) && !player.isCrouching;
 
     glm::vec3 fwd = GetCameraForward();
     fwd.y = 0.0f;
@@ -340,39 +397,39 @@ void DepthsLayer::UpdatePlayer(float dt)
     bool moving = glm::length(moveDir) > 0.01f;
     if (moving) moveDir = glm::normalize(moveDir);
 
-    if (wantSprint && moving && m_Stamina > 0.08f)
+    if (wantSprint && moving && player.stamina > 0.08f)
     {
-        m_IsSprinting = true;
-        m_Stamina = std::max(0.0f, m_Stamina - dt * 0.28f);
+        player.isSprinting = true;
+        player.stamina = std::max(0.0f, player.stamina - dt * 0.28f);
     }
     else
     {
-        m_IsSprinting = false;
-        m_Stamina = std::min(1.0f, m_Stamina + dt * 0.18f);
+        player.isSprinting = false;
+        player.stamina = std::min(1.0f, player.stamina + dt * 0.18f);
     }
 
-    float targetEye = m_IsCrouching ? 1.08f : 1.68f;
-    m_CurrentEyeHeight += (targetEye - m_CurrentEyeHeight) * std::min(1.0f, dt * 10.0f);
+    float targetEye = player.isCrouching ? 1.08f : 1.68f;
+    player.currentEyeHeight += (targetEye - player.currentEyeHeight) * std::min(1.0f, dt * 10.0f);
 
-    float speed = m_IsCrouching ? 2.35f : (m_IsSprinting ? 6.2f : 3.95f);
-    glm::vec3 desired = m_PlayerPos + moveDir * (speed * dt);
-    bool doorClosed = (m_ElevatorPhase != ElevatorPhase::OPEN);
-    m_PlayerPos = m_Level.ResolveCircleCollision(m_PlayerPos, desired, 0.45f, doorClosed);
+    float speed = player.isCrouching ? 2.35f : (player.isSprinting ? 6.2f : 3.95f);
+    glm::vec3 desired = playerPos + moveDir * (speed * dt);
+    bool doorClosed = (m_Elevator->phase != ElevatorPhase::OPEN);
+    playerPos = m_Level.ResolveCircleCollision(playerPos, desired, 0.45f, doorClosed);
 
     if (moving)
     {
-        float bobFreq = m_IsSprinting ? 13.5f : (m_IsCrouching ? 6.0f : 9.0f);
-        m_HeadBobPhase += dt * bobFreq;
-        m_FootstepAccum += dt * speed;
-        float stepStride = m_IsSprinting ? 2.35f : (m_IsCrouching ? 1.65f : 1.95f);
-        if (m_FootstepAccum >= stepStride)
+        float bobFreq = player.isSprinting ? 13.5f : (player.isCrouching ? 6.0f : 9.0f);
+        player.headBobPhase += dt * bobFreq;
+        player.footstepAccum += dt * speed;
+        float stepStride = player.isSprinting ? 2.35f : (player.isCrouching ? 1.65f : 1.95f);
+        if (player.footstepAccum >= stepStride)
         {
-            m_FootstepAccum = 0.0f;
-            m_Audio.PlayFootstep(m_IsCrouching, m_IsSprinting);
-            if (m_IsSprinting)
-                EmitNoise(m_PlayerPos, 20.0f, 0.58f, "Sprint Footsteps");
-            else if (!m_IsCrouching)
-                EmitNoise(m_PlayerPos, 9.0f, 0.20f, "Footsteps");
+            player.footstepAccum = 0.0f;
+            m_Audio.PlayFootstep(player.isCrouching, player.isSprinting);
+            if (player.isSprinting)
+                EmitNoise(playerPos, 20.0f, 0.58f, "Sprint Footsteps");
+            else if (!player.isCrouching)
+                EmitNoise(playerPos, 9.0f, 0.20f, "Footsteps");
         }
     }
 }
@@ -380,54 +437,58 @@ void DepthsLayer::UpdatePlayer(float dt)
 void DepthsLayer::UpdateMining(float dt)
 {
     // Decay ore hit flashes
-    for (auto& ore : m_Level.GetOres())
+    for (SceneObject* object : m_Level.GetOreObjects())
     {
+        auto& ore = *object->GetComponent<MineOreComponent>();
         ore.hitFlash = std::max(0.0f, ore.hitFlash - dt * 4.5f);
         ore.shakeTimer = std::max(0.0f, ore.shakeTimer - dt * 5.0f);
     }
 
     // Raycast targeted ore vein
     float hitDist = 0.0f;
-    m_Level.RaycastOre(GetCameraPos(), GetCameraForward(), 3.35f, m_TargetOreIdx, hitDist);
+    m_Level.RaycastOre(GetCameraPos(), GetCameraForward(), 3.35f, m_Pickaxe->targetOreIndex, hitDist);
 
     // Trigger pickaxe swing
-    if (m_SwingTimer <= 0.0f && Input::IsMouseButtonJustPressed(GLFW_MOUSE_BUTTON_LEFT))
+    if (m_Pickaxe->swingTimer <= 0.0f && Input::IsMouseButtonJustPressed(GLFW_MOUSE_BUTTON_LEFT))
     {
-        m_SwingTimer = m_SwingDuration;
-        m_SwingHitDone = false;
+        m_Pickaxe->swingTimer = m_Pickaxe->swingDuration;
+        m_Pickaxe->swingHitDone = false;
         m_Audio.PlayPickaxeSwing();
     }
 
-    if (m_SwingTimer > 0.0f)
+    if (m_Pickaxe->swingTimer > 0.0f)
     {
-        m_SwingTimer -= dt;
-        float progress = 1.0f - (m_SwingTimer / m_SwingDuration);
-        if (!m_SwingHitDone && progress >= 0.46f)
+        m_Pickaxe->swingTimer -= dt;
+        float progress = 1.0f - (m_Pickaxe->swingTimer / m_Pickaxe->swingDuration);
+        if (!m_Pickaxe->swingHitDone && progress >= 0.46f)
         {
-            m_SwingHitDone = true;
-            if (m_TargetOreIdx >= 0)
+            m_Pickaxe->swingHitDone = true;
+            if (m_Pickaxe->targetOreIndex >= 0)
             {
-                auto& ore = m_Level.GetOres()[m_TargetOreIdx];
+                SceneObject& oreObject = *m_Level.GetOreObjects()[m_Pickaxe->targetOreIndex];
+                auto& ore = *oreObject.GetComponent<MineOreComponent>();
+                const glm::vec3 orePosition = oreObject.GetComponent<TransformComponent>()->Position;
                 if (!ore.depleted)
                 {
                     ore.hitsRemaining -= 1;
                     ore.hitFlash = 1.0f;
                     ore.shakeTimer = 1.0f;
-                    m_ScreenShake = 0.35f;
+                    GetPlayer().screenShake = 0.35f;
 
                     // Spawn sparks
-                    glm::vec3 sparkOrigin = ore.position + glm::vec3(0.0f, 0.85f, 0.0f);
+                    glm::vec3 sparkOrigin = orePosition + glm::vec3(0.0f, 0.85f, 0.0f);
                     glm::vec3 sparkCol = ore.isCrystal ? glm::vec3(0.28f, 0.96f, 1.0f) : glm::vec3(1.0f, 0.78f, 0.22f);
                     int count = (ore.hitsRemaining <= 0) ? 26 : 12;
                     for (int i = 0; i < count; ++i)
                     {
-                        SparkParticle p;
-                        p.pos = sparkOrigin + glm::vec3(RandSigned() * 0.25f, RandSigned() * 0.2f, RandSigned() * 0.25f);
-                        p.vel = glm::vec3(RandSigned() * 3.8f, 1.5f + Rand01() * 3.2f, RandSigned() * 3.8f);
-                        p.color = sparkCol;
-                        p.maxLife = 0.35f + Rand01() * 0.4f;
-                        p.life = p.maxLife;
-                        m_Particles.push_back(p);
+                        SceneObject& particle = m_Level.GetScene().CreateObject("spark");
+                        particle.GetComponent<TransformComponent>()->Position =
+                            sparkOrigin + glm::vec3(RandSigned() * 0.25f, RandSigned() * 0.2f, RandSigned() * 0.25f);
+                        auto& spark = particle.AddComponent<SparkParticleComponent>();
+                        spark.velocity = glm::vec3(RandSigned() * 3.8f, 1.5f + Rand01() * 3.2f, RandSigned() * 3.8f);
+                        spark.color = sparkCol;
+                        spark.maxLife = 0.35f + Rand01() * 0.4f;
+                        spark.life = spark.maxLife;
                     }
 
                     if (ore.hitsRemaining <= 0)
@@ -435,16 +496,16 @@ void DepthsLayer::UpdateMining(float dt)
                         ore.depleted = true;
                         m_OreCollected += ore.oreValue;
                         m_Audio.PlayOreBreak();
-                        EmitNoise(ore.position, ore.noiseRadius * 1.25f, 1.0f, ore.isCrystal ? "CRYSTAL SHATTER!" : "ORE SHATTER!");
-                        if (m_OreCollected >= m_OreQuota && m_ElevatorPhase == ElevatorPhase::LOCKED)
+                        EmitNoise(orePosition, ore.noiseRadius * 1.25f, 1.0f, ore.isCrystal ? "CRYSTAL SHATTER!" : "ORE SHATTER!");
+                        if (m_OreCollected >= m_OreQuota && m_Elevator->phase == ElevatorPhase::LOCKED)
                         {
-                            m_ElevatorPhase = ElevatorPhase::READY;
+                            m_Elevator->phase = ElevatorPhase::READY;
                         }
                     }
                     else
                     {
                         m_Audio.PlayPickaxeHit();
-                        EmitNoise(ore.position, ore.noiseRadius, 0.82f, ore.isCrystal ? "Crystal Strike" : "Pickaxe Strike");
+                        EmitNoise(orePosition, ore.noiseRadius, 0.82f, ore.isCrystal ? "Crystal Strike" : "Pickaxe Strike");
                     }
                 }
             }
@@ -455,75 +516,80 @@ void DepthsLayer::UpdateMining(float dt)
 void DepthsLayer::UpdateElevator(float dt)
 {
     glm::vec3 elevC = m_Level.GetElevatorCenter();
-    float distToShaft = glm::length(glm::vec2(m_PlayerPos.x - elevC.x, m_PlayerPos.z - elevC.z));
-    bool insideCage = (std::fabs(m_PlayerPos.x - elevC.x) < 1.55f && std::fabs(m_PlayerPos.z - elevC.z) < 1.55f);
+    const glm::vec3& playerPos = GetPlayerTransform().Position;
+    float distToShaft = glm::length(glm::vec2(playerPos.x - elevC.x, playerPos.z - elevC.z));
+    bool insideCage = (std::fabs(playerPos.x - elevC.x) < 1.55f && std::fabs(playerPos.z - elevC.z) < 1.55f);
 
-    m_NearElevatorLever = (distToShaft < 4.5f);
+    GetPlayer().nearElevatorLever = (distToShaft < 4.5f);
 
-    if (m_ElevatorPhase == ElevatorPhase::READY && m_NearElevatorLever && Input::IsKeyJustPressed(GLFW_KEY_E))
+    if (m_Elevator->phase == ElevatorPhase::READY && GetPlayer().nearElevatorLever && Input::IsKeyJustPressed(GLFW_KEY_E))
     {
-        m_ElevatorPhase = ElevatorPhase::ARRIVING;
-        m_ElevatorTimer = 10.0f;
+        m_Elevator->phase = ElevatorPhase::ARRIVING;
+        m_Elevator->timer = 10.0f;
         m_Audio.PlayElevatorBell();
-        m_ScreenShake = 0.45f;
+        GetPlayer().screenShake = 0.45f;
         EmitNoise(elevC, 65.0f, 1.0f, "ELEVATOR ALARM!");
     }
-    else if (m_ElevatorPhase == ElevatorPhase::ARRIVING)
+    else if (m_Elevator->phase == ElevatorPhase::ARRIVING)
     {
-        m_ElevatorTimer -= dt;
-        if (static_cast<int>((m_ElevatorTimer + dt) * 0.5f) != static_cast<int>(m_ElevatorTimer * 0.5f))
+        m_Elevator->timer -= dt;
+        if (static_cast<int>((m_Elevator->timer + dt) * 0.5f) != static_cast<int>(m_Elevator->timer * 0.5f))
         {
             EmitNoise(elevC, 48.0f, 0.75f, "Elevator Machinery");
         }
-        if (m_ElevatorTimer <= 0.0f)
+        if (m_Elevator->timer <= 0.0f)
         {
-            m_ElevatorPhase = ElevatorPhase::OPEN;
+            m_Elevator->phase = ElevatorPhase::OPEN;
             m_Audio.PlayElevatorBell();
         }
     }
-    else if (m_ElevatorPhase == ElevatorPhase::OPEN)
+    else if (m_Elevator->phase == ElevatorPhase::OPEN)
     {
-        m_ElevatorDoorOpen = std::min(1.0f, m_ElevatorDoorOpen + dt * 1.8f);
+        m_Elevator->doorOpen = std::min(1.0f, m_Elevator->doorOpen + dt * 1.8f);
         if (insideCage && Input::IsKeyJustPressed(GLFW_KEY_E))
         {
-            m_ElevatorPhase = ElevatorPhase::ASCENDING;
-            m_ElevatorTimer = 0.0f;
+            m_Elevator->phase = ElevatorPhase::ASCENDING;
+            m_Elevator->timer = 0.0f;
             m_Audio.PlayElevatorAscend();
         }
     }
-    else if (m_ElevatorPhase == ElevatorPhase::ASCENDING)
+    else if (m_Elevator->phase == ElevatorPhase::ASCENDING)
     {
-        m_ElevatorDoorOpen = std::max(0.0f, m_ElevatorDoorOpen - dt * 2.5f);
-        m_ElevatorTimer += dt;
-        m_ScreenShake = 0.22f;
-        if (m_ElevatorTimer > 0.45f)
-            m_ElevatorY += (m_ElevatorTimer - 0.45f) * 3.8f * dt;
-        if (m_ElevatorTimer > 3.6f)
+        m_Elevator->doorOpen = std::max(0.0f, m_Elevator->doorOpen - dt * 2.5f);
+        m_Elevator->timer += dt;
+        GetPlayer().screenShake = 0.22f;
+        if (m_Elevator->timer > 0.45f)
+            m_Elevator->height += (m_Elevator->timer - 0.45f) * 3.8f * dt;
+        if (m_Elevator->timer > 3.6f)
         {
             m_Phase = GamePhase::EXTRACTED;
             Window::ToggleCursor(true);
         }
     }
+
+    m_ElevatorCageObject->GetComponent<TransformComponent>()->Position =
+        elevC + glm::vec3(0.0f, m_Elevator->height, 0.0f);
+    m_ElevatorDoorObject->GetComponent<TransformComponent>()->Position =
+        elevC + glm::vec3(0.0f, m_Elevator->height + m_Elevator->doorOpen * 2.95f, 1.76f);
 }
 
 void DepthsLayer::UpdateParticles(float dt)
 {
-    for (auto& p : m_Particles)
+    Scene& scene = m_Level.GetScene();
+    scene.Update(dt);
+
+    std::vector<SceneObject*> expired;
+    for (const auto& object : scene.GetObjects())
     {
-        p.life -= dt;
-        p.vel.y -= 9.8f * dt;
-        p.pos += p.vel * dt;
-        if (p.pos.y < 0.03f)
-        {
-            p.pos.y = 0.03f;
-            p.vel.y *= -0.35f;
-            p.vel.x *= 0.6f;
-            p.vel.z *= 0.6f;
-        }
+        auto* particle = object->GetComponent<SparkParticleComponent>();
+        if (!particle) continue;
+
+        if (particle->life <= 0.0f)
+            expired.push_back(object.get());
     }
-    m_Particles.erase(std::remove_if(m_Particles.begin(), m_Particles.end(),
-                                     [](const SparkParticle& p) { return p.life <= 0.0f; }),
-                       m_Particles.end());
+
+    for (SceneObject* object : expired)
+        scene.DestroyObject(object);
 }
 
 void DepthsLayer::UpdateInspector(float dt)
@@ -548,13 +614,18 @@ void DepthsLayer::UpdateInspector(float dt)
 
 void DepthsLayer::UploadPointLights(float timeSec)
 {
-    const auto& lights = m_Level.GetLights();
+    const Scene& scene = m_Level.GetScene();
+    std::vector<const SceneObject*> lights;
+    for (const auto& object : scene.GetObjects())
+        if (object->HasComponent<MineLightComponent>())
+            lights.push_back(object.get());
+
     int count = 0;
 
     // Reserve slot 0 for the creature's glowing eyes!
-    glm::vec3 eyePos = m_Creature.GetPosition() + glm::vec3(0.0f, 2.2f, 0.0f);
+    glm::vec3 eyePos = m_Creature->GetPosition() + glm::vec3(0.0f, 2.2f, 0.0f);
     m_WorldShader->SetVector3("uLights[0].position", eyePos);
-    m_WorldShader->SetVector3("uLights[0].color", glm::vec3(1.0f, 0.16f, 0.10f) * m_Creature.GetEyeIntensity());
+    m_WorldShader->SetVector3("uLights[0].color", glm::vec3(1.0f, 0.16f, 0.10f) * m_Creature->GetEyeIntensity());
     m_WorldShader->SetFloat("uLights[0].radius", 7.5f);
     ++count;
 
@@ -564,7 +635,8 @@ void DepthsLayer::UploadPointLights(float timeSec)
     ranked.reserve(lights.size());
     for (size_t i = 0; i < lights.size(); ++i)
     {
-        float d = glm::length(lights[i].position - camPos);
+        const auto* transform = lights[i]->GetComponent<TransformComponent>();
+        float d = glm::length(transform->Position - camPos);
         ranked.emplace_back(d, static_cast<int>(i));
     }
     std::sort(ranked.begin(), ranked.end());
@@ -572,7 +644,9 @@ void DepthsLayer::UploadPointLights(float timeSec)
     for (const auto& pair : ranked)
     {
         if (count >= 16) break;
-        const auto& l = lights[pair.second];
+        const auto& object = *lights[pair.second];
+        const auto& l = *object.GetComponent<MineLightComponent>();
+        const auto& lightPosition = object.GetComponent<TransformComponent>()->Position;
         float intensity = l.baseIntensity;
         if (l.flickers)
         {
@@ -581,13 +655,13 @@ void DepthsLayer::UploadPointLights(float timeSec)
         }
         // Elevator alarm pulse!
         glm::vec3 col = l.color;
-        if (m_ElevatorPhase == ElevatorPhase::ARRIVING && pair.second == 0)
+        if (m_Elevator->phase == ElevatorPhase::ARRIVING && pair.second == 0)
         {
             float pulse = 0.5f + 0.5f * std::sin(timeSec * 8.0f);
             col = glm::mix(glm::vec3(1.0f, 0.18f, 0.12f), glm::vec3(1.0f, 0.72f, 0.18f), pulse);
         }
         std::string prefix = "uLights[" + std::to_string(count) + "].";
-        m_WorldShader->SetVector3(prefix + "position", l.position);
+        m_WorldShader->SetVector3(prefix + "position", lightPosition);
         m_WorldShader->SetVector3(prefix + "color", col * intensity);
         m_WorldShader->SetFloat(prefix + "radius", l.radius);
         ++count;
@@ -620,99 +694,86 @@ void DepthsLayer::RenderWorld()
     m_WorldShader->SetVector3("uEmissive", { 0.0f, 0.0f, 0.0f });
     m_WorldShader->SetFloat("uRoughness", 0.90f);
 
-    m_WorldShader->SetInt("uFlashlightOn", m_FlashlightOn ? 1 : 0);
+    m_WorldShader->SetInt("uFlashlightOn", GetPlayer().flashlightOn ? 1 : 0);
     m_WorldShader->SetVector3("uFlashPos", camPos);
     m_WorldShader->SetVector3("uFlashDir", camFwd);
-    m_WorldShader->SetFloat("uFlashIntensity", 2.85f * m_FlashlightFlicker);
+    m_WorldShader->SetFloat("uFlashIntensity", 2.85f * GetPlayer().flashlightFlicker);
 
     UploadPointLights(Time::ElapsedTime);
 
-    // 1. Cave shell
-    if (auto* cave = m_Level.GetCaveShell())
+    auto drawSceneObject = [&](SceneObject& object)
     {
-        m_WorldShader->SetMatrix("uModel", glm::mat4(1.0f));
-        cave->Draw(*m_WorldShader, false);
+        auto* render = object.GetComponent<RenderComponent>();
+        auto* transform = object.GetComponent<TransformComponent>();
+        if (!object.Visible || !render || !render->RenderInScene || !render->DMeshPtr || !transform)
+            return;
+
+        glm::mat4 model = transform->GetTransform();
+        glm::vec3 diffuse = glm::vec3(1.0f);
+        float damageFlash = 0.0f;
+        if (auto* ore = object.GetComponent<MineOreComponent>())
+        {
+            if (ore->depleted) return;
+            glm::vec3 shake{ 0.0f };
+            if (ore->shakeTimer > 0.0f)
+                shake = { RandSigned() * 0.05f * ore->shakeTimer, 0.0f, RandSigned() * 0.05f * ore->shakeTimer };
+            float damageScale = 0.78f + 0.22f * (static_cast<float>(ore->hitsRemaining) / static_cast<float>(ore->maxHits));
+            model = glm::translate(glm::mat4(1.0f), transform->Position + shake);
+            model = glm::rotate(model, transform->Rotation.y, { 0.0f, 1.0f, 0.0f });
+            model = glm::scale(model, transform->Scale * damageScale);
+            if (ore->id == m_Pickaxe->targetOreIndex && m_Phase == GamePhase::PLAYING)
+                diffuse = { 1.22f, 1.18f, 1.10f };
+            damageFlash = ore->hitFlash * 0.65f;
+        }
+        else if (object.GetComponent<CreatureAI>())
+        {
+            float gait = m_Creature->GetGaitPhase();
+            float lurch = std::sin(gait) * 0.09f;
+            float sway = std::sin(gait * 0.5f) * 0.06f;
+            model = glm::translate(glm::mat4(1.0f),
+                transform->Position + glm::vec3(0.0f, std::fabs(lurch) * 0.55f, 0.0f));
+            model = glm::rotate(model, m_Creature->GetYaw(), { 0.0f, 1.0f, 0.0f });
+            model = glm::rotate(model, sway, { 0.0f, 0.0f, 1.0f });
+            model = glm::scale(model, transform->Scale);
+        }
+
+        m_WorldShader->SetMatrix("uModel", model);
+        m_WorldShader->SetVector3("uDiffuse", diffuse);
+        m_WorldShader->SetFloat("uDamageFlash", damageFlash);
+        render->DMeshPtr->Draw(*m_WorldShader, render->UseDMeshEmissive);
+    };
+
+    Scene& scene = m_Level.GetScene();
+    if (SceneObject* cave = scene.FindObject("cave-shell"))
+        drawSceneObject(*cave);
+    for (const auto& object : scene.GetObjects())
+    {
+        if (object->Name == "cave-shell" || object->HasComponent<SparkParticleComponent>())
+            continue;
+        drawSceneObject(*object);
     }
 
-    // 2. Elevator cage & animated gate
-    glm::vec3 elevC = m_Level.GetElevatorCenter();
-    if (auto* cage = m_Level.GetModel("elevator_cage"))
-    {
-        glm::mat4 m = glm::translate(glm::mat4(1.0f), elevC + glm::vec3(0.0f, m_ElevatorY, 0.0f));
-        m_WorldShader->SetMatrix("uModel", m);
-        cage->Draw(*m_WorldShader, true);
-    }
-    if (auto* door = m_Level.GetModel("elevator_door"))
-    {
-        glm::mat4 m = glm::translate(glm::mat4(1.0f), elevC + glm::vec3(0.0f, m_ElevatorY + m_ElevatorDoorOpen * 2.95f, 1.76f));
-        m_WorldShader->SetMatrix("uModel", m);
-        door->Draw(*m_WorldShader, true);
-    }
-
-    // 3. Static props loaded from .dmesh
-    for (const auto& prop : m_Level.GetProps())
-    {
-        auto* model = m_Level.GetModel(prop.modelKey);
-        if (!model) continue;
-        glm::mat4 m(1.0f);
-        m = glm::translate(m, prop.position);
-        m = glm::rotate(m, prop.rotationY, { 0.0f, 1.0f, 0.0f });
-        m = glm::scale(m, prop.scale);
-        m_WorldShader->SetMatrix("uModel", m);
-        model->Draw(*m_WorldShader, true);
-    }
-
-    // 4. Mineable ore veins
-    for (size_t i = 0; i < m_Level.GetOres().size(); ++i)
-    {
-        const auto& ore = m_Level.GetOres()[i];
-        if (ore.depleted) continue;
-        auto* model = m_Level.GetModel(ore.isCrystal ? "ore_vein_crystal" : "ore_vein_gold");
-        if (!model) continue;
-
-        glm::vec3 shake{ 0.0f };
-        if (ore.shakeTimer > 0.0f)
-            shake = { RandSigned() * 0.05f * ore.shakeTimer, 0.0f, RandSigned() * 0.05f * ore.shakeTimer };
-
-        float dmgScale = 0.78f + 0.22f * (static_cast<float>(ore.hitsRemaining) / static_cast<float>(ore.maxHits));
-        glm::mat4 m(1.0f);
-        m = glm::translate(m, ore.position + shake);
-        m = glm::rotate(m, ore.rotationY, { 0.0f, 1.0f, 0.0f });
-        m = glm::scale(m, glm::vec3(ore.scale * dmgScale));
-        m_WorldShader->SetMatrix("uModel", m);
-        bool aimed = (static_cast<int>(i) == m_TargetOreIdx && m_Phase == GamePhase::PLAYING);
-        m_WorldShader->SetVector3("uDiffuse", aimed ? glm::vec3(1.22f, 1.18f, 1.10f) : glm::vec3(1.0f));
-        m_WorldShader->SetFloat("uDamageFlash", ore.hitFlash * 0.65f);
-        model->Draw(*m_WorldShader, true);
-    }
     m_WorldShader->SetVector3("uDiffuse", { 1.0f, 1.0f, 1.0f });
     m_WorldShader->SetFloat("uDamageFlash", 0.0f);
 
-    // 5. Sound-based Creature
-    if (auto* creature = m_Level.GetModel("creature"))
-    {
-        float gait = m_Creature.GetGaitPhase();
-        float lurch = std::sin(gait) * 0.09f;
-        float sway = std::sin(gait * 0.5f) * 0.06f;
-        glm::mat4 m(1.0f);
-        m = glm::translate(m, m_Creature.GetPosition() + glm::vec3(0.0f, std::fabs(lurch) * 0.55f, 0.0f));
-        m = glm::rotate(m, m_Creature.GetYaw(), { 0.0f, 1.0f, 0.0f });
-        m = glm::rotate(m, sway, { 0.0f, 0.0f, 1.0f });
-        m_WorldShader->SetMatrix("uModel", m);
-        creature->Draw(*m_WorldShader, true);
-    }
-
-    // 6. Spark particles
-    if (!m_Particles.empty())
+    // Spark particles are scene objects with transforms and particle components.
+    bool hasParticles = false;
+    for (const auto& object : scene.GetObjects())
+        hasParticles = hasParticles || object->HasComponent<SparkParticleComponent>();
+    if (hasParticles)
     {
         m_LineShader->use();
         glBindVertexArray(m_ParticleVAO);
-        for (const auto& p : m_Particles)
+        for (const auto& object : scene.GetObjects())
         {
-            glm::mat4 m = glm::translate(glm::mat4(1.0f), p.pos);
-            m = glm::scale(m, glm::vec3(p.life / p.maxLife));
+            auto* particle = object->GetComponent<SparkParticleComponent>();
+            if (!particle) continue;
+            const glm::vec3& position = object->GetComponent<TransformComponent>()->Position;
+            float lifeRatio = particle->life / particle->maxLife;
+            glm::mat4 m = glm::translate(glm::mat4(1.0f), position);
+            m = glm::scale(m, glm::vec3(lifeRatio));
             m_LineShader->SetMatrix("uMVP", proj * view * m);
-            m_LineShader->SetVector4("uColor", { p.color.r, p.color.g, p.color.b, p.life / p.maxLife });
+            m_LineShader->SetVector4("uColor", { particle->color.r, particle->color.g, particle->color.b, lifeRatio });
             glDrawArrays(GL_TRIANGLES, 0, 36);
         }
         glBindVertexArray(0);
@@ -721,8 +782,10 @@ void DepthsLayer::RenderWorld()
     // 7. First-person Pickaxe viewmodel (depth cleared so it never clips into walls!)
     if (m_Phase == GamePhase::PLAYING || m_Phase == GamePhase::PAUSED)
     {
-        if (auto* pick = m_Level.GetModel("pickaxe"))
+        auto* pickRender = m_PickaxeObject->GetComponent<RenderComponent>();
+        if (pickRender && pickRender->DMeshPtr)
         {
+            DMeshModel* pick = pickRender->DMeshPtr;
             glClear(GL_DEPTH_BUFFER_BIT);
             m_WorldShader->use();
             m_WorldShader->SetMatrix("uView", glm::mat4(1.0f));
@@ -734,9 +797,9 @@ void DepthsLayer::RenderWorld()
 
             float swingAngle = 0.0f;
             float swingZ = 0.0f;
-            if (m_SwingTimer > 0.0f)
+            if (m_Pickaxe->swingTimer > 0.0f)
             {
-                float u = 1.0f - (m_SwingTimer / m_SwingDuration);
+                float u = 1.0f - (m_Pickaxe->swingTimer / m_Pickaxe->swingDuration);
                 if (u < 0.30f)
                     swingAngle = (u / 0.30f) * 0.65f; // wind up
                 else if (u < 0.52f)
@@ -753,12 +816,16 @@ void DepthsLayer::RenderWorld()
                 }
             }
 
-            float idleBob = std::sin(m_HeadBobPhase) * 0.015f;
+            float idleBob = std::sin(GetPlayer().headBobPhase) * 0.015f;
+            TransformComponent& pickTransform = *m_PickaxeObject->GetComponent<TransformComponent>();
+            pickTransform.Position = { 0.38f, -0.52f + idleBob, -0.68f + swingZ };
+            pickTransform.Rotation = { swingAngle, glm::radians(-12.0f), 0.0f };
+            pickTransform.Scale = glm::vec3(0.68f);
             glm::mat4 vm(1.0f);
-            vm = glm::translate(vm, { 0.38f, -0.52f + idleBob, -0.68f + swingZ });
+            vm = glm::translate(vm, pickTransform.Position);
             vm = glm::rotate(vm, glm::radians(-12.0f), { 0.0f, 1.0f, 0.0f });
             vm = glm::rotate(vm, swingAngle, { 1.0f, 0.0f, 0.15f });
-            vm = glm::scale(vm, glm::vec3(0.68f));
+            vm = glm::scale(vm, pickTransform.Scale);
             m_WorldShader->SetMatrix("uModel", vm);
             pick->Draw(*m_WorldShader, true);
         }
@@ -953,9 +1020,9 @@ void DepthsLayer::OnImGuiRender()
     // Subtle crimson horror vignette when creature is near
     if (m_Phase == GamePhase::PLAYING || m_Phase == GamePhase::CAUGHT)
     {
-        float dist = glm::length(m_Creature.GetPosition() - m_PlayerPos);
+        float dist = glm::length(m_Creature->GetPosition() - GetPlayerTransform().Position);
         float danger = std::clamp(1.0f - dist / 18.0f, 0.0f, 1.0f);
-        if (m_Creature.GetState() == CreatureState::CHASE) danger = std::max(danger, 0.65f);
+        if (m_Creature->GetState() == CreatureState::CHASE) danger = std::max(danger, 0.65f);
         if (m_Phase == GamePhase::CAUGHT) danger = 1.0f;
         if (danger > 0.05f)
         {
@@ -1033,8 +1100,9 @@ void DepthsLayer::OnImGuiRender()
 
     // Active HUD — crosshair
     ImU32 crossCol = IM_COL32(230, 230, 230, 180);
-    if (m_TargetOreIdx >= 0) crossCol = IM_COL32(255, 195, 65, 240);
-    else if (m_NearElevatorLever && (m_ElevatorPhase == ElevatorPhase::READY || m_ElevatorPhase == ElevatorPhase::OPEN))
+    if (m_Pickaxe->targetOreIndex >= 0) crossCol = IM_COL32(255, 195, 65, 240);
+    else if (GetPlayer().nearElevatorLever &&
+             (m_Elevator->phase == ElevatorPhase::READY || m_Elevator->phase == ElevatorPhase::OPEN))
         crossCol = IM_COL32(75, 245, 130, 240);
     dl->AddLine({ w * 0.5f - 7, h * 0.5f }, { w * 0.5f + 7, h * 0.5f }, crossCol, 1.6f);
     dl->AddLine({ w * 0.5f, h * 0.5f - 7 }, { w * 0.5f, h * 0.5f + 7 }, crossCol, 1.6f);
@@ -1042,7 +1110,7 @@ void DepthsLayer::OnImGuiRender()
     // Top-center objective banner
     ImGui::SetNextWindowPos({ w * 0.5f, 22 }, ImGuiCond_Always, { 0.5f, 0.0f });
     ImGui::Begin("##Objective", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoBackground);
-    switch (m_ElevatorPhase)
+    switch (m_Elevator->phase)
     {
     case ElevatorPhase::LOCKED:
         ImGui::TextColored({ 0.95f, 0.80f, 0.42f, 1.0f }, "OBJECTIVE: MINE %d MORE ORE  (%d / %d)", std::max(0, m_OreQuota - m_OreCollected), m_OreCollected, m_OreQuota);
@@ -1051,7 +1119,7 @@ void DepthsLayer::OnImGuiRender()
         ImGui::TextColored({ 0.35f, 0.95f, 0.55f, 1.0f }, "QUOTA MET! RETURN TO ELEVATOR SHAFT & PRESS [E]");
         break;
     case ElevatorPhase::ARRIVING:
-        ImGui::TextColored({ 1.0f, 0.38f, 0.25f, 1.0f }, "ALARM ACTIVE — ELEVATOR ARRIVING IN %.1fs!", std::max(0.0f, m_ElevatorTimer));
+        ImGui::TextColored({ 1.0f, 0.38f, 0.25f, 1.0f }, "ALARM ACTIVE — ELEVATOR ARRIVING IN %.1fs!", std::max(0.0f, m_Elevator->timer));
         break;
     case ElevatorPhase::OPEN:
         ImGui::TextColored({ 0.30f, 1.0f, 0.52f, 1.0f }, "ELEVATOR OPEN! STEP INSIDE & PRESS [E] TO ASCEND");
@@ -1063,9 +1131,9 @@ void DepthsLayer::OnImGuiRender()
     ImGui::End();
 
     // Context prompt
-    if (m_TargetOreIdx >= 0)
+    if (m_Pickaxe->targetOreIndex >= 0)
     {
-        const auto& ore = m_Level.GetOres()[m_TargetOreIdx];
+        const auto& ore = *m_Level.GetOreObjects()[m_Pickaxe->targetOreIndex]->GetComponent<MineOreComponent>();
         ImGui::SetNextWindowPos({ w * 0.5f, h * 0.56f }, ImGuiCond_Always, { 0.5f, 0.0f });
         ImGui::Begin("##Prompt", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoBackground);
         ImGui::TextColored(ore.isCrystal ? ImVec4(0.35f, 0.95f, 1.0f, 1.0f) : ImVec4(1.0f, 0.82f, 0.30f, 1.0f),
@@ -1074,14 +1142,14 @@ void DepthsLayer::OnImGuiRender()
                            ore.hitsRemaining, ore.maxHits, ore.oreValue, ore.noiseRadius);
         ImGui::End();
     }
-    else if (m_NearElevatorLever && m_ElevatorPhase == ElevatorPhase::READY)
+    else if (GetPlayer().nearElevatorLever && m_Elevator->phase == ElevatorPhase::READY)
     {
         ImGui::SetNextWindowPos({ w * 0.5f, h * 0.56f }, ImGuiCond_Always, { 0.5f, 0.0f });
         ImGui::Begin("##PromptElev", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoBackground);
         ImGui::TextColored({ 0.35f, 1.0f, 0.55f, 1.0f }, "[E] Call Extraction Elevator (VERY LOUD!)");
         ImGui::End();
     }
-    else if (m_NearElevatorLever && m_ElevatorPhase == ElevatorPhase::OPEN)
+    else if (GetPlayer().nearElevatorLever && m_Elevator->phase == ElevatorPhase::OPEN)
     {
         ImGui::SetNextWindowPos({ w * 0.5f, h * 0.56f }, ImGuiCond_Always, { 0.5f, 0.0f });
         ImGui::Begin("##PromptAscend", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoBackground);
@@ -1098,20 +1166,21 @@ void DepthsLayer::OnImGuiRender()
     ImGui::ProgressBar(m_NoiseLevel, { 190, 14 }, m_LastNoiseTimer > 0.0f ? m_LastNoiseLabel.c_str() : "QUIET");
     ImGui::PopStyleColor();
     ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.42f, 0.78f, 0.92f, 1.0f));
-    ImGui::ProgressBar(m_Stamina, { 190, 10 }, m_IsSprinting ? "SPRINT" : (m_IsCrouching ? "STEALTH" : "STAMINA"));
+    ImGui::ProgressBar(GetPlayer().stamina, { 190, 10 },
+                       GetPlayer().isSprinting ? "SPRINT" : (GetPlayer().isCrouching ? "STEALTH" : "STAMINA"));
     ImGui::PopStyleColor();
-    ImGui::TextDisabled("LAMP: %s [F]  |  INSPECTOR [F2]", m_FlashlightOn ? "ON" : "OFF");
+    ImGui::TextDisabled("LAMP: %s [F]  |  INSPECTOR [F2]", GetPlayer().flashlightOn ? "ON" : "OFF");
     ImGui::End();
 
     // Bottom-right threat pulse indicator (sound-focused, no exact coordinates!)
-    float cDist = glm::length(m_Creature.GetPosition() - m_PlayerPos);
+    float cDist = glm::length(m_Creature->GetPosition() - GetPlayerTransform().Position);
     ImGui::SetNextWindowPos({ w - 210, h - 68 }, ImGuiCond_Always);
     ImGui::Begin("##Threat", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoBackground);
     ImVec4 stateCol = { 0.45f, 0.70f, 0.55f, 0.85f };
-    if (m_Creature.GetState() == CreatureState::CHASE) stateCol = { 1.0f, 0.20f, 0.16f, 1.0f };
-    else if (m_Creature.GetState() == CreatureState::ALERT || m_Creature.GetState() == CreatureState::INVESTIGATE)
+    if (m_Creature->GetState() == CreatureState::CHASE) stateCol = { 1.0f, 0.20f, 0.16f, 1.0f };
+    else if (m_Creature->GetState() == CreatureState::ALERT || m_Creature->GetState() == CreatureState::INVESTIGATE)
         stateCol = { 1.0f, 0.62f, 0.18f, 1.0f };
-    ImGui::TextColored(stateCol, "STALKER: %s", m_Creature.GetStateName());
+    ImGui::TextColored(stateCol, "STALKER: %s", m_Creature->GetStateName());
     ImGui::TextDisabled("PROXIMITY: %s", cDist < 10.0f ? "DANGER" : (cDist < 22.0f ? "NEAR" : "DISTANT"));
     ImGui::End();
 }

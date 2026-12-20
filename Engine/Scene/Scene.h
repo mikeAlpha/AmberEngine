@@ -2,23 +2,68 @@
 
 #include <vector>
 #include <memory>
+#include <string>
 
 #include "SceneObject.h"
 #include "Components/TransformComponent.h"
 #include "Components/RenderComponent.h"
 #include "Renderer/Renderer.h"
+#include "Assets/DMeshLoader.h"
 
 class Scene
 {
 public:
-    SceneObject& CreateObject()
+    SceneObject& CreateObject(const std::string& name = {})
     {
-        m_Objects.push_back(std::make_unique<SceneObject>());
+        m_Objects.push_back(std::make_unique<SceneObject>(name));
         auto& obj = *m_Objects.back();
 
         obj.AddComponent<TransformComponent>();
 
         return obj;
+    }
+
+    SceneObject* FindObject(const std::string& name)
+    {
+        for (auto& obj : m_Objects)
+            if (obj->Name == name)
+                return obj.get();
+        return nullptr;
+    }
+
+    const SceneObject* FindObject(const std::string& name) const
+    {
+        for (const auto& obj : m_Objects)
+            if (obj->Name == name)
+                return obj.get();
+        return nullptr;
+    }
+
+    void Clear() { m_Objects.clear(); }
+
+    bool DestroyObject(const SceneObject* object)
+    {
+        for (auto it = m_Objects.begin(); it != m_Objects.end(); ++it)
+        {
+            if (it->get() == object)
+            {
+                m_Objects.erase(it);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void Update(float dt)
+    {
+        for (auto& obj : m_Objects)
+        {
+            for (auto& component : obj->GetComponents())
+            {
+                component->OnUpdate(dt);
+                component->OnUpdate(*this, dt);
+            }
+        }
     }
 
     void Render(const glm::mat4& proj, const glm::mat4& view)
@@ -32,7 +77,20 @@ public:
             auto* transform = obj->GetComponent<TransformComponent>();
             auto* render    = obj->GetComponent<RenderComponent>();
 
-            if (transform && render && render->MeshPtr && render->ShaderPtr)
+            if (!render || !render->RenderInScene || !transform || !render->ShaderPtr)
+                continue;
+
+            if (render->DMeshPtr)
+            {
+                render->ShaderPtr->use();
+                render->ShaderPtr->SetMatrix("uModel", transform->GetTransform());
+                render->ShaderPtr->SetMatrix("uView", view);
+                render->ShaderPtr->SetMatrix("uProjection", proj);
+                render->ShaderPtr->SetVector3("uDiffuse", render->Diffuse);
+                render->ShaderPtr->SetFloat("uDamageFlash", render->DamageFlash);
+                render->DMeshPtr->Draw(*render->ShaderPtr, render->UseDMeshEmissive);
+            }
+            else if (render->MeshPtr)
             {
                 Renderer::DrawMesh(
                     *render->MeshPtr,

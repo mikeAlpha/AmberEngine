@@ -1,14 +1,57 @@
 #include "CreatureAI.h"
 #include "MineLevel.h"
 #include "SoundEngine.h"
+#include "Scene/Components/TransformComponent.h"
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
+
+glm::vec3& CreatureAI::Position()
+{
+    SceneObject* owner = GetOwner();
+    TransformComponent* transform = owner ? owner->GetComponent<TransformComponent>() : nullptr;
+    if (!transform)
+        throw std::logic_error("CreatureAI must be attached to a SceneObject with a TransformComponent");
+    return transform->Position;
+}
+
+const glm::vec3& CreatureAI::Position() const
+{
+    const SceneObject* owner = GetOwner();
+    const TransformComponent* transform = owner ? owner->GetComponent<TransformComponent>() : nullptr;
+    if (!transform)
+        throw std::logic_error("CreatureAI must be attached to a SceneObject with a TransformComponent");
+    return transform->Position;
+}
+
+float& CreatureAI::Yaw()
+{
+    SceneObject* owner = GetOwner();
+    TransformComponent* transform = owner ? owner->GetComponent<TransformComponent>() : nullptr;
+    if (!transform)
+        throw std::logic_error("CreatureAI must be attached to a SceneObject with a TransformComponent");
+    return transform->Rotation.y;
+}
+
+float CreatureAI::Yaw() const
+{
+    const SceneObject* owner = GetOwner();
+    const TransformComponent* transform = owner ? owner->GetComponent<TransformComponent>() : nullptr;
+    if (!transform)
+        throw std::logic_error("CreatureAI must be attached to a SceneObject with a TransformComponent");
+    return transform->Rotation.y;
+}
+
+float CreatureAI::GetYaw() const
+{
+    return Yaw();
+}
 
 void CreatureAI::Reset(const glm::vec3& spawnPos)
 {
-    m_Position = spawnPos;
-    m_Yaw = 0.0f;
+    Position() = spawnPos;
+    Yaw() = 0.0f;
     m_GaitPhase = 0.0f;
     m_State = CreatureState::PATROL;
     m_TargetPos = spawnPos;
@@ -62,7 +105,8 @@ void CreatureAI::SetState(CreatureState next, SoundEngine& audio)
 
 void CreatureAI::NotifySound(const AcousticEvent& ev, const MineLevel& level, SoundEngine& audio)
 {
-    float dist = glm::length(glm::vec2(ev.position.x - m_Position.x, ev.position.z - m_Position.z));
+    const glm::vec3& position = Position();
+    float dist = glm::length(glm::vec2(ev.position.x - position.x, ev.position.z - position.z));
     if (dist > ev.radius) return;
 
     float proximity = 1.0f - (dist / std::max(ev.radius, 0.1f));
@@ -82,7 +126,7 @@ void CreatureAI::NotifySound(const AcousticEvent& ev, const MineLevel& level, So
 
 void CreatureAI::RepathTo(const glm::vec3& target, const MineLevel& level)
 {
-    m_Path = level.FindPath(m_Position, target);
+    m_Path = level.FindPath(Position(), target);
     m_RepathTimer = 0.45f;
 }
 
@@ -91,7 +135,8 @@ void CreatureAI::MoveAlongPath(float dt, float speed)
     if (m_Path.empty()) return;
 
     glm::vec3 next = m_Path.front();
-    glm::vec3 delta = { next.x - m_Position.x, 0.0f, next.z - m_Position.z };
+    glm::vec3& position = Position();
+    glm::vec3 delta = { next.x - position.x, 0.0f, next.z - position.z };
     float dist = glm::length(delta);
     if (dist < 0.65f)
     {
@@ -101,26 +146,31 @@ void CreatureAI::MoveAlongPath(float dt, float speed)
 
     glm::vec3 dir = delta / dist;
     float step = std::min(dist, speed * dt);
-    m_Position.x += dir.x * step;
-    m_Position.z += dir.z * step;
+    position.x += dir.x * step;
+    position.z += dir.z * step;
     m_GaitPhase += speed * dt * 2.2f;
 
     float targetYaw = std::atan2(dir.x, dir.z);
-    float diff = targetYaw - m_Yaw;
+    float diff = targetYaw - Yaw();
     while (diff > 3.14159265f) diff -= 6.2831853f;
     while (diff < -3.14159265f) diff += 6.2831853f;
-    m_Yaw += diff * std::min(1.0f, dt * 6.5f);
+    Yaw() += diff * std::min(1.0f, dt * 6.5f);
 }
 
-void CreatureAI::Update(float dt, const glm::vec3& playerPos, bool playerCrouching, bool flashlightOn,
+void CreatureAI::Update(float dt, const SceneObject& player, bool playerCrouching, bool flashlightOn,
                         const MineLevel& level, SoundEngine& audio, bool& outCaughtPlayer)
 {
+    const TransformComponent* playerTransform = player.GetComponent<TransformComponent>();
+    if (!playerTransform)
+        throw std::logic_error("CreatureAI player must have a TransformComponent");
+    const glm::vec3& playerPos = playerTransform->Position;
+    glm::vec3& position = Position();
     outCaughtPlayer = false;
     m_StateTimer += dt;
     m_RepathTimer -= dt;
     m_GrowlTimer -= dt;
 
-    glm::vec3 toPlayer = { playerPos.x - m_Position.x, 0.0f, playerPos.z - m_Position.z };
+    glm::vec3 toPlayer = { playerPos.x - position.x, 0.0f, playerPos.z - position.z };
     float playerDist = glm::length(toPlayer);
 
     // Detection distance depends on crouch and headlamp
@@ -130,7 +180,7 @@ void CreatureAI::Update(float dt, const glm::vec3& playerPos, bool playerCrouchi
     bool hasLOS = false;
     if (playerDist < sightRange)
     {
-        hasLOS = level.HasLineOfSight(m_Position + glm::vec3(0.0f, 1.85f, 0.0f),
+        hasLOS = level.HasLineOfSight(position + glm::vec3(0.0f, 1.85f, 0.0f),
                                       playerPos + glm::vec3(0.0f, 1.35f, 0.0f));
     }
 
@@ -196,13 +246,13 @@ void CreatureAI::Update(float dt, const glm::vec3& playerPos, bool playerCrouchi
 
     case CreatureState::ALERT:
         // Briefly snap toward noise origin before surging into chase/investigate
-        if (glm::length(glm::vec2(m_TargetPos.x - m_Position.x, m_TargetPos.z - m_Position.z)) > 0.2f)
+        if (glm::length(glm::vec2(m_TargetPos.x - position.x, m_TargetPos.z - position.z)) > 0.2f)
         {
-            float targetYaw = std::atan2(m_TargetPos.x - m_Position.x, m_TargetPos.z - m_Position.z);
-            float diff = targetYaw - m_Yaw;
+            float targetYaw = std::atan2(m_TargetPos.x - position.x, m_TargetPos.z - position.z);
+            float diff = targetYaw - Yaw();
             while (diff > 3.14159265f) diff -= 6.2831853f;
             while (diff < -3.14159265f) diff += 6.2831853f;
-            m_Yaw += diff * std::min(1.0f, dt * 8.0f);
+            Yaw() += diff * std::min(1.0f, dt * 8.0f);
         }
         if (m_StateTimer > 0.75f)
         {
@@ -218,9 +268,9 @@ void CreatureAI::Update(float dt, const glm::vec3& playerPos, bool playerCrouchi
         {
             // Direct lunge when unobstructed and close
             glm::vec3 dir = glm::normalize(toPlayer);
-            m_Position.x += dir.x * 5.05f * dt;
-            m_Position.z += dir.z * 5.05f * dt;
-            m_Yaw = std::atan2(dir.x, dir.z);
+            position.x += dir.x * 5.05f * dt;
+            position.z += dir.z * 5.05f * dt;
+            Yaw() = std::atan2(dir.x, dir.z);
             m_GaitPhase += 5.05f * dt * 2.5f;
         }
         else
@@ -232,7 +282,7 @@ void CreatureAI::Update(float dt, const glm::vec3& playerPos, bool playerCrouchi
         break;
 
     case CreatureState::SEARCH:
-        m_Yaw += std::sin(m_StateTimer * 1.9f) * dt * 1.5f;
+        Yaw() += std::sin(m_StateTimer * 1.9f) * dt * 1.5f;
         if (m_StateTimer > 4.2f)
         {
             SetState(CreatureState::PATROL, audio);
