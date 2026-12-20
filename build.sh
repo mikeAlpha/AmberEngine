@@ -59,7 +59,16 @@ cmake -S . -B "$BUILD_DIR" -G "MinGW Makefiles" \
     -DCMAKE_MAKE_PROGRAM="${MINGW_PATH}/mingw32-make.exe" \
     -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
 
-cmake --build "$BUILD_DIR" --parallel "$(nproc)"
+BUILD_LOG="$BUILD_DIR/build-output.log"
+echo "Building Engine..."
+if cmake --build "$BUILD_DIR" --parallel "$(nproc)" >"$BUILD_LOG" 2>&1; then
+    rm -f "$BUILD_LOG"
+else
+    BUILD_STATUS=$?
+    cat "$BUILD_LOG" >&2
+    rm -f "$BUILD_LOG"
+    exit "$BUILD_STATUS"
+fi
 
 if [ "$BUILD_TYPE" = "Release" ]; then
     cmake --install "$BUILD_DIR" --prefix Release

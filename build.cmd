@@ -50,7 +50,20 @@ cmake -S . -B "%BUILD_DIR%" -G "MinGW Makefiles" ^
   -DCMAKE_MAKE_PROGRAM="%MINGW_PATH%\mingw32-make.exe" ^
   -DCMAKE_BUILD_TYPE=%BUILD_TYPE% || goto failed
 
-cmake --build "%BUILD_DIR%" --parallel || goto failed
+echo Building Engine...Please Do not close this window. This may take a few minutes.
+cmake --build "%BUILD_DIR%" --parallel > "%BUILD_DIR%\build-output.log" 2>&1
+if errorlevel 1 goto build_failed
+del /Q "%BUILD_DIR%\build-output.log" >nul
+goto build_complete
+
+:build_failed
+set "RESULT=%ERRORLEVEL%"
+type "%BUILD_DIR%\build-output.log"
+del /Q "%BUILD_DIR%\build-output.log" >nul
+popd
+exit /b %RESULT%
+
+:build_complete
 
 if /I not "%BUILD_TYPE%"=="Release" goto success
 
