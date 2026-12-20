@@ -1,6 +1,6 @@
-# WildLifeGameGL
+# AmberEngine
 
-WildLifeGameGL is a C++17 game project with a reusable OpenGL engine and **THE DEPTHS**, a first-person low-poly mining horror game. The engine includes rendering, window/input handling, scene and entity components, and a custom mesh asset loader.
+AmberEngine is a C++17 OpenGL game engine with **THE DEPTHS**, a first-person low-poly mining horror game, as its sample game. It includes rendering, window/input handling, scene and entity components, and a custom mesh asset loader.
 
 ## Repository layout
 

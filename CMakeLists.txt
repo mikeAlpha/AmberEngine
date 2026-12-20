@@ -1,5 +1,5 @@
 # cmake_minimum_required(VERSION 3.10)
-# project(WildLifeGameGL)
+# project(AmberEngine)
 
 # set(CMAKE_CXX_STANDARD 17)
 
@@ -41,11 +41,11 @@
 # # Source files
 # file(GLOB SRC_FILES src/*.cpp src/Base/*.cpp)
 
-# add_executable(WildLifeGameGL ${SRC_FILES})
-# target_link_libraries(WildLifeGameGL imgui glad glfw ${OPENGL_gl_LIBRARY})
+# add_executable(AmberEngine ${SRC_FILES})
+# target_link_libraries(AmberEngine imgui glad glfw ${OPENGL_gl_LIBRARY})
 
 cmake_minimum_required(VERSION 3.10)
-project(WildLifeGameGL C CXX)
+project(AmberEngine C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -55,7 +55,7 @@ add_subdirectory(Tools)
 add_subdirectory(TheDepths)
 
 message(STATUS "======================================")
-message(STATUS " Building WildlifeGL Engine ")
+message(STATUS " Building AmberEngine ")
 message(STATUS " Configuration: ${CMAKE_BUILD_TYPE}")
 message(STATUS " Compiler: ${CMAKE_CXX_COMPILER_ID}")
 message(STATUS "======================================")

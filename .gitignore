@@ -4,6 +4,7 @@ build-release/
 Release/
 bin/
 lib/
+libs/
 *.a
 *.so
 *.dylib
