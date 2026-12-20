@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="support_pillar" mesh="support_pillar.dmesh" category="architecture" author="dmesh_compiler" />
+  <Stats vertices="252" triangles="84" submeshes="2" sockets="1" />
+  <Bounds min="-2.760 -0.050 -0.210" max="2.760 4.060 0.210" />
+  <Physics solid="false" collider="aabb" tag="support" />
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0" />
+  <Materials>
+    <Material name="timber" color="0.300 0.200 0.120" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.90" />
+    <Material name="iron_band" color="0.220 0.220 0.240" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.55" />
+  </Materials>
+  <Sockets>
+    <Socket name="lamp_hook" tag="light" pos="0.000 3.700 0.000" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+  </Sockets>
+</DepthsAsset>

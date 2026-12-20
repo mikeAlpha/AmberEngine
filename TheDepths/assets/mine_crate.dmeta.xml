@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="mine_crate" mesh="mine_crate.dmesh" category="prop" author="dmesh_compiler" />
+  <Stats vertices="108" triangles="36" submeshes="2" sockets="0" />
+  <Bounds min="-0.480 0.000 -0.480" max="0.480 0.910 0.480" />
+  <Physics solid="true" collider="aabb" tag="prop" />
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0" />
+  <Materials>
+    <Material name="crate_wood" color="0.380 0.260 0.140" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.88" />
+    <Material name="crate_trim" color="0.240 0.170 0.100" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.92" />
+  </Materials>
+  <Sockets />
+</DepthsAsset>

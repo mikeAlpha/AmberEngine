@@ -20,10 +20,28 @@ set(IMGUI_DIR libs/imgui)
 set(GLAD libs/glad)
 set(GLM libs/glm)
 set(GLFW libs/glfw)
-set(ASSIMP libs/assimp)
+
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+set(GLFW_LIBRARY_TYPE OBJECT CACHE STRING "" FORCE)
+
+add_subdirectory(${GLFW})
+
+find_package(Threads REQUIRED)
+
+add_library(glad OBJECT
+    ${GLAD}/src/glad.c
+)
+target_include_directories(glad PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/${GLAD}/include
+)
 
 add_library(Engine STATIC 
                 ${ENGINE_SOURCES}
+                $<TARGET_OBJECTS:glfw>
+                $<TARGET_OBJECTS:glad>
                 ${IMGUI_DIR}/imgui.cpp
                 ${IMGUI_DIR}/imgui_demo.cpp
                 ${IMGUI_DIR}/imgui_draw.cpp
@@ -32,7 +50,6 @@ add_library(Engine STATIC
                 ${IMGUI_DIR}/backends/imgui_impl_glfw.cpp
                 ${IMGUI_DIR}/backends/imgui_impl_opengl2.cpp
                 ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
-                ${GLAD}/src/glad.c
                 ${ENGINE_HEADERS}
 )
 
@@ -40,29 +57,22 @@ target_include_directories(Engine PUBLIC
             ${CMAKE_CURRENT_SOURCE_DIR}
             ${IMGUI_DIR}
             ${IMGUI_DIR}/backends
-            ${ASSIMP}
-            ${ASSIMP}/include
             ${GLFW}
             ${GLFW}/include
             ${GLAD}/include
-            ${GLM}/glm-master
+            ${GLM}
+            ${GLM}/glm
 )
 
-set(ASSIMP_BUILD_ALL_IMPORTERS_BY_DEFAULT ON CACHE BOOL "" FORCE)
-set(ASSIMP_BUILD_ASSIMP_TOOLS OFF CACHE BOOL "" FORCE)
-set(ASSIMP_BUILD_SAMPLES OFF CACHE BOOL "" FORCE)
-set(ASSIMP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(ASSIMP_NO_EXPORT ON CACHE BOOL "" FORCE)
-set(ASSIMP_INSTALL OFF CACHE BOOL "" FORCE)
-set(ASSIMP_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-set(ASSIMP_WARNINGS_AS_ERRORS OFF CACHE BOOL "" FORCE)
-
-add_subdirectory(${GLFW})
-add_subdirectory(${ASSIMP})
+get_target_property(GLFW_PRIVATE_LIBRARIES glfw LINK_LIBRARIES)
 
 target_link_libraries(Engine
     PUBLIC
-        assimp
-        glfw
+        Threads::Threads
+        ${GLFW_PRIVATE_LIBRARIES}
         OpenGL::GL
+)
+
+install(TARGETS Engine
+    ARCHIVE DESTINATION Engine
 )

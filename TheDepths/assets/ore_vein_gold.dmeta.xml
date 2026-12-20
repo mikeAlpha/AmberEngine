@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="ore_vein_gold" mesh="ore_vein_gold.dmesh" category="mineable" author="dmesh_compiler" />
+  <Stats vertices="630" triangles="210" submeshes="2" sockets="2" />
+  <Bounds min="-0.805 -0.037 -0.605" max="0.769 1.222 0.831" />
+  <Physics solid="true" collider="aabb" tag="ore" />
+  <Gameplay mineable="true" maxHits="3" oreValue="1" noiseRadius="24.0" />
+  <Materials>
+    <Material name="dark_rock" color="0.190 0.190 0.220" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.94" />
+    <Material name="ore_vein_gold_crystal" color="0.960 0.720 0.180" emissive="0.920 0.620 0.100" emissiveStrength="0.85" roughness="0.22" />
+  </Materials>
+  <Sockets>
+    <Socket name="hit_spark" tag="interaction" pos="0.000 0.680 0.520" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+    <Socket name="ore_glow" tag="light" pos="0.000 0.850 0.250" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+  </Sockets>
+</DepthsAsset>

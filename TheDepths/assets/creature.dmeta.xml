@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="creature" mesh="creature.dmesh" category="entity" author="dmesh_compiler" />
+  <Stats vertices="1296" triangles="432" submeshes="3" sockets="2" />
+  <Bounds min="-0.715 -0.023 -0.401" max="0.733 2.744 0.693" />
+  <Physics solid="true" collider="aabb" tag="creature" />
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0" />
+  <Materials>
+    <Material name="chitin_flesh" color="0.140 0.110 0.130" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.65" />
+    <Material name="pale_bone" color="0.560 0.520 0.460" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.78" />
+    <Material name="hunter_eyes" color="1.000 0.160 0.100" emissive="1.000 0.140 0.080" emissiveStrength="3.20" roughness="0.10" />
+  </Materials>
+  <Sockets>
+    <Socket name="head_eyes" tag="light" pos="0.000 2.300 0.680" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+    <Socket name="audio_mouth" tag="interaction" pos="0.000 2.100 0.550" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+  </Sockets>
+</DepthsAsset>

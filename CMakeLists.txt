@@ -51,7 +51,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_subdirectory(Engine)
-add_subdirectory(Game)
+add_subdirectory(Tools)
+add_subdirectory(TheDepths)
 
 message(STATUS "======================================")
 message(STATUS " Building WildlifeGL Engine ")

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="elevator_cage" mesh="elevator_cage.dmesh" category="extraction" author="dmesh_compiler" />
+  <Stats vertices="1116" triangles="372" submeshes="3" sockets="3" />
+  <Bounds min="-1.850 -0.020 -1.850" max="1.850 10.000 1.870" />
+  <Physics solid="false" collider="aabb" tag="elevator" />
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0" />
+  <Materials>
+    <Material name="industrial_steel" color="0.300 0.320 0.340" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.55" />
+    <Material name="hazard_yellow" color="0.850 0.620 0.140" emissive="0.550 0.380 0.060" emissiveStrength="0.25" roughness="0.50" />
+    <Material name="beacon_green" color="0.200 0.950 0.450" emissive="0.150 0.950 0.420" emissiveStrength="1.60" roughness="0.20" />
+  </Materials>
+  <Sockets>
+    <Socket name="elevator_lever" tag="interaction" pos="1.250 1.450 1.250" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+    <Socket name="elevator_light" tag="light" pos="0.000 3.250 0.000" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+    <Socket name="door_mount" tag="interaction" pos="0.000 0.200 1.760" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+  </Sockets>
+</DepthsAsset>

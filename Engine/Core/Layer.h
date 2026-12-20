@@ -6,7 +6,8 @@ class Layer
 public:
     virtual ~Layer() = default;
 
-    virtual void OnAttach() { std::cout << "[Layer] Attached\n"; }
-    virtual void OnDetach() { std::cout << "[Layer] Detached\n"; }
-    virtual void OnUpdate(float dt) { std::cout << "[Layer] Update\n"; }
+    virtual void OnAttach() {}
+    virtual void OnDetach() {}
+    virtual void OnUpdate(float dt) { (void)dt; }
+    virtual void OnImGuiRender() {}
 };

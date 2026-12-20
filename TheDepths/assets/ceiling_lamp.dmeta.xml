@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="ceiling_lamp" mesh="ceiling_lamp.dmesh" category="prop" author="dmesh_compiler" />
+  <Stats vertices="252" triangles="84" submeshes="2" sockets="1" />
+  <Bounds min="-0.260 -0.803 -0.225" max="0.260 0.000 0.225" />
+  <Physics solid="false" collider="aabb" tag="lamp" />
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0" />
+  <Materials>
+    <Material name="rusted_iron" color="0.200 0.170 0.160" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.72" />
+    <Material name="warm_bulb" color="1.000 0.850 0.550" emissive="1.000 0.700 0.300" emissiveStrength="1.90" roughness="0.15" />
+  </Materials>
+  <Sockets>
+    <Socket name="light_origin" tag="light" pos="0.000 -0.760 0.000" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+  </Sockets>
+</DepthsAsset>

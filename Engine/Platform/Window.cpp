@@ -3,55 +3,108 @@
 #include <GLFW/glfw3.h>
 #include "Core/Input.h"
 
-GLFWwindow* window;
+GLFWwindow* window = nullptr;
 
-static bool first = true;
-static double curX = 0.0, curY = 0.0;
-static double lastX = 0.0, lastY = 0.0;
+static bool s_FirstMouse = true;
+static double s_LastX = 0.0, s_LastY = 0.0;
+static bool s_CursorEnabled = true;
 
 static void CursorPosCallback(GLFWwindow*, double xpos, double ypos);
 static void KeyCallback(GLFWwindow*, int key, int, int action, int);
-static void framebuffer_size_callback(GLFWwindow* window, int width, int height);
+static void MouseButtonCallback(GLFWwindow*, int button, int action, int);
+static void ScrollCallback(GLFWwindow*, double xoffset, double yoffset);
+static void FramebufferSizeCallback(GLFWwindow* win, int width, int height);
 
 Window::Window(int width, int height, const std::string& title)
     : m_Width(width), m_Height(height), m_Title(title)
 {
-    std::cout << "[Window] Created: " << m_Title 
+    std::cout << "[Window] Created: " << m_Title
               << " (" << m_Width << "x" << m_Height << ")\n";
-              glfwInit();
+    if (!glfwInit())
+    {
+        std::cerr << "[Window] Failed to initialize GLFW\n";
+        return;
+    }
+
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_SAMPLES, 4);
 
-    window = glfwCreateWindow(1280, 720, "Ecosystem 3D", NULL, NULL);
+    window = glfwCreateWindow(m_Width, m_Height, m_Title.c_str(), nullptr, nullptr);
+    if (!window)
+    {
+        std::cerr << "[Window] Failed to create GLFW window\n";
+        glfwTerminate();
+        return;
+    }
+
     glfwMakeContextCurrent(window);
+    glfwSwapInterval(1);
+    glfwSetWindowUserPointer(window, this);
     glfwSetKeyCallback(window, KeyCallback);
+    glfwSetMouseButtonCallback(window, MouseButtonCallback);
     glfwSetCursorPosCallback(window, CursorPosCallback);
-    //glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
-    glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
-    gladLoadGLLoader((GLADloadproc)glfwGetProcAddress);
+    glfwSetScrollCallback(window, ScrollCallback);
+    glfwSetFramebufferSizeCallback(window, FramebufferSizeCallback);
+
+    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+    {
+        std::cerr << "[Window] Failed to initialize GLAD\n";
+        return;
+    }
+
+    glEnable(GL_MULTISAMPLE);
+    int fbW = m_Width, fbH = m_Height;
+    glfwGetFramebufferSize(window, &fbW, &fbH);
+    m_Width = fbW;
+    m_Height = fbH;
+    glViewport(0, 0, fbW, fbH);
+}
+
+Window::~Window()
+{
+    if (window)
+    {
+        glfwDestroyWindow(window);
+        window = nullptr;
+    }
+    glfwTerminate();
 }
 
 void Window::ToggleCursor(bool enabled)
 {
+    if (!window || s_CursorEnabled == enabled)
+        return;
+
+    s_CursorEnabled = enabled;
     if (enabled)
     {
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
-        if(first)
-        {
-            glfwSetCursorPos(window, 0.0f, 0.0f);
-            first = false;
-        }
     }
     else
     {
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+        if (glfwRawMouseMotionSupported())
+            glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
     }
+    s_FirstMouse = true;
 }
 
-bool Window::IsWindowClosed()
+void Window::ResetMouseTracking()
 {
-    return glfwWindowShouldClose(window);
+    s_FirstMouse = true;
+}
+
+bool Window::IsWindowClosed() const
+{
+    return !window || glfwWindowShouldClose(window);
+}
+
+void Window::Close()
+{
+    if (window)
+        glfwSetWindowShouldClose(window, GLFW_TRUE);
 }
 
 void Window::PollEvents()
@@ -61,7 +114,20 @@ void Window::PollEvents()
 
 void Window::SwapBuffers()
 {
-    glfwSwapBuffers(window);
+    if (window)
+        glfwSwapBuffers(window);
+}
+
+void Window::SetTitle(const std::string& title)
+{
+    m_Title = title;
+    if (window)
+        glfwSetWindowTitle(window, m_Title.c_str());
+}
+
+GLFWwindow* Window::GetNativeWindow() const
+{
+    return window;
 }
 
 static void KeyCallback(GLFWwindow*, int key, int, int action, int)
@@ -72,25 +138,41 @@ static void KeyCallback(GLFWwindow*, int key, int, int action, int)
         Input::SetKey(key, false);
 }
 
+static void MouseButtonCallback(GLFWwindow*, int button, int action, int)
+{
+    if (action == GLFW_PRESS)
+        Input::SetMouseButton(button, true);
+    else if (action == GLFW_RELEASE)
+        Input::SetMouseButton(button, false);
+}
+
+static void ScrollCallback(GLFWwindow*, double, double yoffset)
+{
+    Input::AddScroll(static_cast<float>(yoffset));
+}
+
 static void CursorPosCallback(GLFWwindow*, double xpos, double ypos)
 {
-    if (first)
+    if (s_FirstMouse)
     {
-        lastX = xpos;
-        lastY = ypos;
-        first = false;
+        s_LastX = xpos;
+        s_LastY = ypos;
+        s_FirstMouse = false;
+        return;
     }
 
     Input::AddMouseDelta(
-        static_cast<float>(xpos - lastX),
-        static_cast<float>(lastY - ypos)
+        static_cast<float>(xpos - s_LastX),
+        static_cast<float>(s_LastY - ypos)
     );
 
-    lastX = xpos;
-    lastY = ypos;
+    s_LastX = xpos;
+    s_LastY = ypos;
 }
 
-static void framebuffer_size_callback(GLFWwindow* window, int width, int height)
+static void FramebufferSizeCallback(GLFWwindow* win, int width, int height)
 {
     glViewport(0, 0, width, height);
+    if (auto* self = static_cast<Window*>(glfwGetWindowUserPointer(win)))
+        self->SetSize(width, height);
 }

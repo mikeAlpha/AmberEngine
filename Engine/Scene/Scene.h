@@ -40,14 +40,6 @@ public:
                     transform->GetTransform()
                 );
             }
-            if (transform && render && render->ModelPtr && render->ShaderPtr)
-            {
-                Renderer::DrawModel(
-                    *render->ModelPtr,
-                    *render->ShaderPtr,
-                    transform->GetTransform()
-                );
-            }
         }
 
         Renderer::EndFrame();

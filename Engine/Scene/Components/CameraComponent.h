@@ -1,3 +1,4 @@
+#pragma once
 #include "Platform/Window.h"
 #include "Scene/Scene.h"
 #include "Scene/Component.h"

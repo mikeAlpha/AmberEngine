@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="tunnel_straight" mesh="tunnel_straight.dmesh" category="architecture" author="dmesh_compiler" />
+  <Stats vertices="168" triangles="56" submeshes="2" sockets="2" />
+  <Bounds min="-3.000 0.000 -3.000" max="3.000 4.100 3.000" />
+  <Physics solid="false" collider="aabb" tag="tunnel" />
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0" />
+  <Materials>
+    <Material name="mine_floor" color="0.160 0.150 0.170" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.95" />
+    <Material name="mine_wall" color="0.210 0.190 0.200" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.92" />
+  </Materials>
+  <Sockets>
+    <Socket name="lamp_mount" tag="light" pos="0.000 3.950 0.000" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+    <Socket name="patrol_center" tag="patrol" pos="0.000 0.000 0.000" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+  </Sockets>
+</DepthsAsset>

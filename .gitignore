@@ -1,7 +1,8 @@
 # CMake build artifacts
 build/
+build-release/
+Release/
 bin/
-libs/
 lib/
 *.a
 *.so

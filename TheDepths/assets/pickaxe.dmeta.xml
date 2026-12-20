@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="pickaxe" mesh="pickaxe.dmesh" category="viewmodel" author="dmesh_compiler" />
+  <Stats vertices="276" triangles="92" submeshes="3" sockets="1" />
+  <Bounds min="-0.048 -0.060 -0.406" max="0.048 0.772 0.250" />
+  <Physics solid="false" collider="aabb" tag="weapon" />
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0" />
+  <Materials>
+    <Material name="ash_wood" color="0.440 0.280 0.150" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.82" />
+    <Material name="grip_wrap" color="0.180 0.150 0.140" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.95" />
+    <Material name="forged_steel" color="0.580 0.620 0.680" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.30" />
+  </Materials>
+  <Sockets>
+    <Socket name="impact_tip" tag="interaction" pos="0.000 0.660 -0.400" rot="0.000 0.000 0.000" scale="1.000 1.000 1.000" />
+  </Sockets>
+</DepthsAsset>

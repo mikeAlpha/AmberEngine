@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="mine_rail" mesh="mine_rail.dmesh" category="architecture" author="dmesh_compiler" />
+  <Stats vertices="288" triangles="96" submeshes="2" sockets="0" />
+  <Bounds min="-0.850 -0.005 -3.000" max="0.850 0.145 3.000" />
+  <Physics solid="false" collider="aabb" tag="rail" />
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0" />
+  <Materials>
+    <Material name="rail_steel" color="0.360 0.380 0.420" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.45" />
+    <Material name="sleeper_wood" color="0.250 0.170 0.110" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.92" />
+  </Materials>
+  <Sockets />
+</DepthsAsset>

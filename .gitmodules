@@ -1,0 +1,9 @@
+[submodule "Engine/libs/glfw"]
+	path = Engine/libs/glfw
+	url = https://github.com/glfw/glfw.git
+[submodule "Engine/libs/glm"]
+	path = Engine/libs/glm
+	url = https://github.com/g-truc/glm.git
+[submodule "Engine/libs/imgui"]
+	path = Engine/libs/imgui
+	url = https://github.com/ocornut/imgui.git

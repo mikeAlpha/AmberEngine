@@ -1,0 +1,638 @@
+#include "DMeshLoader.h"
+#include "XmlParser.h"
+#include "Renderer/Shader.h"
+
+#include <algorithm>
+#include <cfloat>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+
+namespace
+{
+    std::string FormatVec3(const glm::vec3& v)
+    {
+        std::ostringstream oss;
+        oss << std::fixed << std::setprecision(3) << v.x << ' ' << v.y << ' ' << v.z;
+        return oss.str();
+    }
+
+    glm::vec3 ParseVec3(const std::string& s, const glm::vec3& fallback = glm::vec3(0.0f))
+    {
+        std::istringstream iss(s);
+        glm::vec3 v = fallback;
+        if (!(iss >> v.x >> v.y >> v.z))
+            return fallback;
+        return v;
+    }
+
+    std::string BaseFilename(const std::string& path)
+    {
+        size_t pos = path.find_last_of("/\\");
+        return pos == std::string::npos ? path : path.substr(pos + 1);
+    }
+
+    std::string StripExtension(const std::string& name)
+    {
+        size_t dot = name.find_last_of('.');
+        return dot == std::string::npos ? name : name.substr(0, dot);
+    }
+
+    bool ParseBool(const std::string& s, bool fallback)
+    {
+        if (s == "true" || s == "1" || s == "yes") return true;
+        if (s == "false" || s == "0" || s == "no") return false;
+        return fallback;
+    }
+}
+
+DMeshModel::~DMeshModel()
+{
+    Destroy();
+}
+
+DMeshModel::DMeshModel(DMeshModel&& other) noexcept
+    : m_VAO(other.m_VAO)
+    , m_VBO(other.m_VBO)
+    , m_EBO(other.m_EBO)
+    , m_VertexCount(other.m_VertexCount)
+    , m_IndexCount(other.m_IndexCount)
+    , m_Flags(other.m_Flags)
+    , m_BoundsMin(other.m_BoundsMin)
+    , m_BoundsMax(other.m_BoundsMax)
+    , m_Submeshes(std::move(other.m_Submeshes))
+    , m_Sockets(std::move(other.m_Sockets))
+    , m_Meta(std::move(other.m_Meta))
+    , m_SourcePath(std::move(other.m_SourcePath))
+{
+    other.m_VAO = 0;
+    other.m_VBO = 0;
+    other.m_EBO = 0;
+    other.m_VertexCount = 0;
+    other.m_IndexCount = 0;
+}
+
+DMeshModel& DMeshModel::operator=(DMeshModel&& other) noexcept
+{
+    if (this != &other)
+    {
+        Destroy();
+        m_VAO = other.m_VAO;
+        m_VBO = other.m_VBO;
+        m_EBO = other.m_EBO;
+        m_VertexCount = other.m_VertexCount;
+        m_IndexCount = other.m_IndexCount;
+        m_Flags = other.m_Flags;
+        m_BoundsMin = other.m_BoundsMin;
+        m_BoundsMax = other.m_BoundsMax;
+        m_Submeshes = std::move(other.m_Submeshes);
+        m_Sockets = std::move(other.m_Sockets);
+        m_Meta = std::move(other.m_Meta);
+        m_SourcePath = std::move(other.m_SourcePath);
+        other.m_VAO = 0;
+        other.m_VBO = 0;
+        other.m_EBO = 0;
+        other.m_VertexCount = 0;
+        other.m_IndexCount = 0;
+    }
+    return *this;
+}
+
+void DMeshModel::Destroy()
+{
+    if (m_VBO) { glDeleteBuffers(1, &m_VBO); m_VBO = 0; }
+    if (m_EBO) { glDeleteBuffers(1, &m_EBO); m_EBO = 0; }
+    if (m_VAO) { glDeleteVertexArrays(1, &m_VAO); m_VAO = 0; }
+    m_Submeshes.clear();
+    m_Sockets.clear();
+    m_VertexCount = 0;
+    m_IndexCount = 0;
+}
+
+void DMeshModel::Upload(const DMesh::CPUAsset& cpuAsset)
+{
+    Destroy();
+
+    m_Flags = cpuAsset.flags;
+    m_BoundsMin = cpuAsset.boundsMin;
+    m_BoundsMax = cpuAsset.boundsMax;
+    m_VertexCount = static_cast<uint32_t>(cpuAsset.vertices.size());
+    m_IndexCount = static_cast<uint32_t>(cpuAsset.indices.size());
+    m_Sockets = cpuAsset.sockets;
+    m_Meta = cpuAsset.meta;
+
+    // Resolve XML material info per submesh
+    for (const auto& sm : cpuAsset.submeshes)
+    {
+        DMeshGPUSubmesh gpuSm;
+        gpuSm.name = sm.name;
+        gpuSm.materialName = sm.materialName;
+        gpuSm.indexOffset = sm.indexOffset;
+        gpuSm.indexCount = sm.indexCount;
+        gpuSm.boundsMin = sm.boundsMin;
+        gpuSm.boundsMax = sm.boundsMax;
+
+        for (const auto& mat : cpuAsset.meta.materials)
+        {
+            if (mat.name == sm.materialName)
+            {
+                gpuSm.color = mat.color;
+                gpuSm.emissive = mat.emissive;
+                gpuSm.emissiveStrength = mat.emissiveStrength;
+                gpuSm.roughness = mat.roughness;
+                break;
+            }
+        }
+        m_Submeshes.push_back(std::move(gpuSm));
+    }
+
+    if (cpuAsset.vertices.empty() || cpuAsset.indices.empty())
+        return;
+
+    glGenVertexArrays(1, &m_VAO);
+    glGenBuffers(1, &m_VBO);
+    glGenBuffers(1, &m_EBO);
+
+    glBindVertexArray(m_VAO);
+
+    glBindBuffer(GL_ARRAY_BUFFER, m_VBO);
+    glBufferData(GL_ARRAY_BUFFER,
+                 static_cast<GLsizeiptr>(cpuAsset.vertices.size() * sizeof(DMesh::PackedVertex)),
+                 cpuAsset.vertices.data(),
+                 GL_STATIC_DRAW);
+
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                 static_cast<GLsizeiptr>(cpuAsset.indices.size() * sizeof(uint32_t)),
+                 cpuAsset.indices.data(),
+                 GL_STATIC_DRAW);
+
+    const GLsizei stride = static_cast<GLsizei>(sizeof(DMesh::PackedVertex));
+    // layout(location = 0) vec3 position
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(DMesh::PackedVertex, px)));
+    // layout(location = 1) vec3 normal
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(DMesh::PackedVertex, nx)));
+    // layout(location = 2) vec2 uv
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(DMesh::PackedVertex, u)));
+    // layout(location = 3) vec3 color
+    glEnableVertexAttribArray(3);
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(DMesh::PackedVertex, r)));
+
+    glBindVertexArray(0);
+}
+
+void DMeshModel::Draw(const Shader& shader, bool useEmissive) const
+{
+    if (!m_VAO) return;
+    glBindVertexArray(m_VAO);
+    for (const auto& sm : m_Submeshes)
+    {
+        if (useEmissive)
+        {
+            shader.SetVector3("uEmissive", sm.emissive * sm.emissiveStrength);
+            shader.SetFloat("uRoughness", sm.roughness);
+        }
+        const void* offsetPtr = reinterpret_cast<const void*>(static_cast<uintptr_t>(sm.indexOffset) * sizeof(uint32_t));
+        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(sm.indexCount), GL_UNSIGNED_INT, offsetPtr);
+    }
+    glBindVertexArray(0);
+}
+
+void DMeshModel::DrawAll() const
+{
+    if (!m_VAO || m_IndexCount == 0) return;
+    glBindVertexArray(m_VAO);
+    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(m_IndexCount), GL_UNSIGNED_INT, nullptr);
+    glBindVertexArray(0);
+}
+
+const DMesh::SocketMeta* DMeshModel::FindSocket(const std::string& name) const
+{
+    for (const auto& s : m_Sockets)
+    {
+        if (s.name == name)
+            return &s;
+    }
+    return nullptr;
+}
+
+std::string DMeshIO::DefaultMetaPath(const std::string& dmeshPath)
+{
+    size_t dot = dmeshPath.find_last_of('.');
+    if (dot != std::string::npos)
+        return dmeshPath.substr(0, dot) + ".dmeta.xml";
+    return dmeshPath + ".dmeta.xml";
+}
+
+void DMeshIO::RecomputeBounds(DMesh::CPUAsset& asset)
+{
+    if (asset.vertices.empty())
+    {
+        asset.boundsMin = glm::vec3(0.0f);
+        asset.boundsMax = glm::vec3(0.0f);
+        return;
+    }
+
+    glm::vec3 minB(FLT_MAX);
+    glm::vec3 maxB(-FLT_MAX);
+    for (const auto& v : asset.vertices)
+    {
+        glm::vec3 p(v.px, v.py, v.pz);
+        minB = glm::min(minB, p);
+        maxB = glm::max(maxB, p);
+    }
+    asset.boundsMin = minB;
+    asset.boundsMax = maxB;
+    asset.meta.boundsMin = minB;
+    asset.meta.boundsMax = maxB;
+
+    for (auto& sm : asset.submeshes)
+    {
+        glm::vec3 sMin(FLT_MAX);
+        glm::vec3 sMax(-FLT_MAX);
+        bool any = false;
+        uint32_t end = sm.indexOffset + sm.indexCount;
+        for (uint32_t i = sm.indexOffset; i < end && i < asset.indices.size(); ++i)
+        {
+            uint32_t vi = asset.indices[i];
+            if (vi >= asset.vertices.size()) continue;
+            const auto& v = asset.vertices[vi];
+            glm::vec3 p(v.px, v.py, v.pz);
+            sMin = glm::min(sMin, p);
+            sMax = glm::max(sMax, p);
+            any = true;
+        }
+        sm.boundsMin = any ? sMin : glm::vec3(0.0f);
+        sm.boundsMax = any ? sMax : glm::vec3(0.0f);
+    }
+}
+
+bool DMeshIO::SaveMetaXML(const DMesh::CPUAsset& asset, const std::string& xmlPath, std::string* outError)
+{
+    XmlDocument doc;
+    doc.root.tag = "DepthsAsset";
+    doc.root.SetAttribute("format", "dmesh");
+    doc.root.SetAttribute("version", std::to_string(DMesh::VERSION));
+
+    auto& info = doc.root.AddChild("Info");
+    info.SetAttribute("name", asset.meta.name.empty() ? StripExtension(BaseFilename(xmlPath)) : asset.meta.name);
+    info.SetAttribute("mesh", asset.meta.meshFile);
+    info.SetAttribute("category", asset.meta.category);
+    info.SetAttribute("author", asset.meta.author);
+
+    auto& stats = doc.root.AddChild("Stats");
+    stats.SetAttribute("vertices", std::to_string(asset.vertices.size()));
+    stats.SetAttribute("triangles", std::to_string(asset.indices.size() / 3));
+    stats.SetAttribute("submeshes", std::to_string(asset.submeshes.size()));
+    stats.SetAttribute("sockets", std::to_string(asset.sockets.size()));
+
+    auto& bounds = doc.root.AddChild("Bounds");
+    bounds.SetAttribute("min", FormatVec3(asset.boundsMin));
+    bounds.SetAttribute("max", FormatVec3(asset.boundsMax));
+
+    auto& phys = doc.root.AddChild("Physics");
+    phys.SetAttribute("solid", asset.meta.solid ? "true" : "false");
+    phys.SetAttribute("collider", asset.meta.collider);
+    phys.SetAttribute("tag", asset.meta.tag);
+
+    auto& gameplay = doc.root.AddChild("Gameplay");
+    gameplay.SetAttribute("mineable", asset.meta.mineable ? "true" : "false");
+    gameplay.SetAttribute("maxHits", std::to_string(asset.meta.maxHits));
+    gameplay.SetAttribute("oreValue", std::to_string(asset.meta.oreValue));
+    std::ostringstream noiseStr;
+    noiseStr << std::fixed << std::setprecision(1) << asset.meta.noiseRadius;
+    gameplay.SetAttribute("noiseRadius", noiseStr.str());
+
+    auto& mats = doc.root.AddChild("Materials");
+    for (const auto& mat : asset.meta.materials)
+    {
+        auto& m = mats.AddChild("Material");
+        m.SetAttribute("name", mat.name);
+        m.SetAttribute("color", FormatVec3(mat.color));
+        m.SetAttribute("emissive", FormatVec3(mat.emissive));
+        std::ostringstream es, rs;
+        es << std::fixed << std::setprecision(2) << mat.emissiveStrength;
+        rs << std::fixed << std::setprecision(2) << mat.roughness;
+        m.SetAttribute("emissiveStrength", es.str());
+        m.SetAttribute("roughness", rs.str());
+    }
+
+    auto& sockets = doc.root.AddChild("Sockets");
+    for (const auto& sock : asset.sockets)
+    {
+        auto& s = sockets.AddChild("Socket");
+        s.SetAttribute("name", sock.name);
+        s.SetAttribute("tag", DMesh::SocketTagToString(sock.tag));
+        s.SetAttribute("pos", FormatVec3(sock.position));
+        s.SetAttribute("rot", FormatVec3(sock.rotation));
+        s.SetAttribute("scale", FormatVec3(sock.scale));
+    }
+
+    return doc.SaveToFile(xmlPath, outError);
+}
+
+bool DMeshIO::LoadMetaXML(const std::string& xmlPath, DMesh::AssetMeta& outMeta, std::string* outError)
+{
+    XmlDocument doc;
+    if (!doc.LoadFromFile(xmlPath, outError))
+        return false;
+
+    if (doc.root.tag != "DepthsAsset")
+    {
+        if (outError) *outError = "Unexpected XML root tag: " + doc.root.tag;
+        return false;
+    }
+
+    if (const auto* info = doc.root.FindChild("Info"))
+    {
+        outMeta.name = info->GetAttribute("name", outMeta.name);
+        outMeta.meshFile = info->GetAttribute("mesh", outMeta.meshFile);
+        outMeta.category = info->GetAttribute("category", outMeta.category);
+        outMeta.author = info->GetAttribute("author", outMeta.author);
+    }
+
+    if (const auto* bounds = doc.root.FindChild("Bounds"))
+    {
+        outMeta.boundsMin = ParseVec3(bounds->GetAttribute("min"), outMeta.boundsMin);
+        outMeta.boundsMax = ParseVec3(bounds->GetAttribute("max"), outMeta.boundsMax);
+    }
+
+    if (const auto* phys = doc.root.FindChild("Physics"))
+    {
+        outMeta.solid = ParseBool(phys->GetAttribute("solid"), outMeta.solid);
+        outMeta.collider = phys->GetAttribute("collider", outMeta.collider);
+        outMeta.tag = phys->GetAttribute("tag", outMeta.tag);
+    }
+
+    if (const auto* gp = doc.root.FindChild("Gameplay"))
+    {
+        outMeta.mineable = ParseBool(gp->GetAttribute("mineable"), outMeta.mineable);
+        if (gp->HasAttribute("maxHits")) outMeta.maxHits = std::stoi(gp->GetAttribute("maxHits"));
+        if (gp->HasAttribute("oreValue")) outMeta.oreValue = std::stoi(gp->GetAttribute("oreValue"));
+        if (gp->HasAttribute("noiseRadius")) outMeta.noiseRadius = std::stof(gp->GetAttribute("noiseRadius"));
+    }
+
+    if (const auto* mats = doc.root.FindChild("Materials"))
+    {
+        outMeta.materials.clear();
+        for (const auto* m : mats->FindChildren("Material"))
+        {
+            DMesh::MaterialMeta mat;
+            mat.name = m->GetAttribute("name");
+            mat.color = ParseVec3(m->GetAttribute("color"), glm::vec3(0.7f));
+            mat.emissive = ParseVec3(m->GetAttribute("emissive"), glm::vec3(0.0f));
+            if (m->HasAttribute("emissiveStrength")) mat.emissiveStrength = std::stof(m->GetAttribute("emissiveStrength"));
+            if (m->HasAttribute("roughness")) mat.roughness = std::stof(m->GetAttribute("roughness"));
+            outMeta.materials.push_back(std::move(mat));
+        }
+    }
+
+    if (const auto* socks = doc.root.FindChild("Sockets"))
+    {
+        outMeta.sockets.clear();
+        for (const auto* s : socks->FindChildren("Socket"))
+        {
+            DMesh::SocketMeta sock;
+            sock.name = s->GetAttribute("name");
+            sock.tag = DMesh::StringToSocketTag(s->GetAttribute("tag"));
+            sock.position = ParseVec3(s->GetAttribute("pos"));
+            sock.rotation = ParseVec3(s->GetAttribute("rot"));
+            sock.scale = ParseVec3(s->GetAttribute("scale"), glm::vec3(1.0f));
+            outMeta.sockets.push_back(std::move(sock));
+        }
+    }
+
+    return true;
+}
+
+bool DMeshIO::SaveCPU(const DMesh::CPUAsset& assetIn, const std::string& dmeshPath, const std::string& xmlPath, std::string* outError)
+{
+    DMesh::CPUAsset asset = assetIn;
+    if (asset.meta.meshFile.empty())
+        asset.meta.meshFile = BaseFilename(dmeshPath);
+    if (asset.meta.name.empty())
+        asset.meta.name = StripExtension(asset.meta.meshFile);
+    if (asset.submeshes.empty() && !asset.indices.empty())
+    {
+        DMesh::SubmeshData sm;
+        sm.name = asset.meta.name;
+        sm.materialName = "default";
+        sm.indexOffset = 0;
+        sm.indexCount = static_cast<uint32_t>(asset.indices.size());
+        asset.submeshes.push_back(sm);
+    }
+    RecomputeBounds(asset);
+
+    std::ofstream ofs(dmeshPath, std::ios::binary);
+    if (!ofs.is_open())
+    {
+        if (outError) *outError = "Failed to open .dmesh for writing: " + dmeshPath;
+        return false;
+    }
+
+    DMesh::FileHeader header{};
+    std::memcpy(header.magic, DMesh::MAGIC, 4);
+    header.version = DMesh::VERSION;
+    header.flags = asset.flags;
+    header.submeshCount = static_cast<uint32_t>(asset.submeshes.size());
+    header.totalVertexCount = static_cast<uint32_t>(asset.vertices.size());
+    header.totalIndexCount = static_cast<uint32_t>(asset.indices.size());
+    header.socketCount = static_cast<uint32_t>(asset.sockets.size());
+    header.vertexStride = static_cast<uint32_t>(sizeof(DMesh::PackedVertex));
+    header.boundsMin[0] = asset.boundsMin.x;
+    header.boundsMin[1] = asset.boundsMin.y;
+    header.boundsMin[2] = asset.boundsMin.z;
+    header.boundsMax[0] = asset.boundsMax.x;
+    header.boundsMax[1] = asset.boundsMax.y;
+    header.boundsMax[2] = asset.boundsMax.z;
+
+    ofs.write(reinterpret_cast<const char*>(&header), sizeof(header));
+
+    for (const auto& sm : asset.submeshes)
+    {
+        DMesh::FileSubmesh fsm{};
+        DMesh::CopyFixedString(fsm.name, sizeof(fsm.name), sm.name);
+        DMesh::CopyFixedString(fsm.materialName, sizeof(fsm.materialName), sm.materialName);
+        fsm.indexOffset = sm.indexOffset;
+        fsm.indexCount = sm.indexCount;
+        fsm.boundsMin[0] = sm.boundsMin.x; fsm.boundsMin[1] = sm.boundsMin.y; fsm.boundsMin[2] = sm.boundsMin.z;
+        fsm.boundsMax[0] = sm.boundsMax.x; fsm.boundsMax[1] = sm.boundsMax.y; fsm.boundsMax[2] = sm.boundsMax.z;
+        ofs.write(reinterpret_cast<const char*>(&fsm), sizeof(fsm));
+    }
+
+    for (const auto& sock : asset.sockets)
+    {
+        DMesh::FileSocket fsock{};
+        DMesh::CopyFixedString(fsock.name, sizeof(fsock.name), sock.name);
+        fsock.position[0] = sock.position.x; fsock.position[1] = sock.position.y; fsock.position[2] = sock.position.z;
+        fsock.rotation[0] = sock.rotation.x; fsock.rotation[1] = sock.rotation.y; fsock.rotation[2] = sock.rotation.z;
+        fsock.scale[0] = sock.scale.x; fsock.scale[1] = sock.scale.y; fsock.scale[2] = sock.scale.z;
+        fsock.tag = sock.tag;
+        ofs.write(reinterpret_cast<const char*>(&fsock), sizeof(fsock));
+    }
+
+    if (!asset.vertices.empty())
+    {
+        ofs.write(reinterpret_cast<const char*>(asset.vertices.data()),
+                  static_cast<std::streamsize>(asset.vertices.size() * sizeof(DMesh::PackedVertex)));
+    }
+    if (!asset.indices.empty())
+    {
+        ofs.write(reinterpret_cast<const char*>(asset.indices.data()),
+                  static_cast<std::streamsize>(asset.indices.size() * sizeof(uint32_t)));
+    }
+
+    if (!ofs.good())
+    {
+        if (outError) *outError = "I/O error writing .dmesh: " + dmeshPath;
+        return false;
+    }
+
+    std::string finalXml = xmlPath.empty() ? DefaultMetaPath(dmeshPath) : xmlPath;
+    asset.meta.sockets = asset.sockets;
+    return SaveMetaXML(asset, finalXml, outError);
+}
+
+bool DMeshIO::LoadCPU(const std::string& dmeshPath, DMesh::CPUAsset& outAsset, const std::string& xmlPath, std::string* outError)
+{
+    std::ifstream ifs(dmeshPath, std::ios::binary);
+    if (!ifs.is_open())
+    {
+        if (outError) *outError = "Failed to open .dmesh: " + dmeshPath;
+        return false;
+    }
+
+    DMesh::FileHeader header{};
+    if (!ifs.read(reinterpret_cast<char*>(&header), sizeof(header)))
+    {
+        if (outError) *outError = "Truncated .dmesh header: " + dmeshPath;
+        return false;
+    }
+
+    if (std::memcmp(header.magic, DMesh::MAGIC, 4) != 0)
+    {
+        if (outError) *outError = "Invalid .dmesh magic bytes: " + dmeshPath;
+        return false;
+    }
+
+    if (header.version != DMesh::VERSION)
+    {
+        if (outError) *outError = "Unsupported .dmesh version: " + std::to_string(header.version);
+        return false;
+    }
+
+    if (header.vertexStride != sizeof(DMesh::PackedVertex))
+    {
+        if (outError) *outError = "Unexpected vertex stride in .dmesh: " + std::to_string(header.vertexStride);
+        return false;
+    }
+
+    outAsset = DMesh::CPUAsset{};
+    outAsset.flags = header.flags;
+    outAsset.boundsMin = glm::vec3(header.boundsMin[0], header.boundsMin[1], header.boundsMin[2]);
+    outAsset.boundsMax = glm::vec3(header.boundsMax[0], header.boundsMax[1], header.boundsMax[2]);
+    outAsset.meta.meshFile = BaseFilename(dmeshPath);
+    outAsset.meta.name = StripExtension(outAsset.meta.meshFile);
+    outAsset.meta.boundsMin = outAsset.boundsMin;
+    outAsset.meta.boundsMax = outAsset.boundsMax;
+
+    outAsset.submeshes.reserve(header.submeshCount);
+    for (uint32_t i = 0; i < header.submeshCount; ++i)
+    {
+        DMesh::FileSubmesh fsm{};
+        if (!ifs.read(reinterpret_cast<char*>(&fsm), sizeof(fsm)))
+        {
+            if (outError) *outError = "Truncated submesh table in: " + dmeshPath;
+            return false;
+        }
+        DMesh::SubmeshData sm;
+        sm.name = DMesh::ReadFixedString(fsm.name, sizeof(fsm.name));
+        sm.materialName = DMesh::ReadFixedString(fsm.materialName, sizeof(fsm.materialName));
+        sm.indexOffset = fsm.indexOffset;
+        sm.indexCount = fsm.indexCount;
+        sm.boundsMin = glm::vec3(fsm.boundsMin[0], fsm.boundsMin[1], fsm.boundsMin[2]);
+        sm.boundsMax = glm::vec3(fsm.boundsMax[0], fsm.boundsMax[1], fsm.boundsMax[2]);
+        outAsset.submeshes.push_back(std::move(sm));
+    }
+
+    outAsset.sockets.reserve(header.socketCount);
+    for (uint32_t i = 0; i < header.socketCount; ++i)
+    {
+        DMesh::FileSocket fsock{};
+        if (!ifs.read(reinterpret_cast<char*>(&fsock), sizeof(fsock)))
+        {
+            if (outError) *outError = "Truncated socket table in: " + dmeshPath;
+            return false;
+        }
+        DMesh::SocketMeta sock;
+        sock.name = DMesh::ReadFixedString(fsock.name, sizeof(fsock.name));
+        sock.position = glm::vec3(fsock.position[0], fsock.position[1], fsock.position[2]);
+        sock.rotation = glm::vec3(fsock.rotation[0], fsock.rotation[1], fsock.rotation[2]);
+        sock.scale = glm::vec3(fsock.scale[0], fsock.scale[1], fsock.scale[2]);
+        sock.tag = fsock.tag;
+        outAsset.sockets.push_back(std::move(sock));
+    }
+
+    outAsset.vertices.resize(header.totalVertexCount);
+    if (header.totalVertexCount > 0)
+    {
+        if (!ifs.read(reinterpret_cast<char*>(outAsset.vertices.data()),
+                      static_cast<std::streamsize>(header.totalVertexCount * sizeof(DMesh::PackedVertex))))
+        {
+            if (outError) *outError = "Truncated vertex buffer in: " + dmeshPath;
+            return false;
+        }
+    }
+
+    outAsset.indices.resize(header.totalIndexCount);
+    if (header.totalIndexCount > 0)
+    {
+        if (!ifs.read(reinterpret_cast<char*>(outAsset.indices.data()),
+                      static_cast<std::streamsize>(header.totalIndexCount * sizeof(uint32_t))))
+        {
+            if (outError) *outError = "Truncated index buffer in: " + dmeshPath;
+            return false;
+        }
+    }
+
+    // Validate index bounds
+    for (uint32_t idx : outAsset.indices)
+    {
+        if (idx >= header.totalVertexCount)
+        {
+            if (outError) *outError = "Out-of-range vertex index in: " + dmeshPath;
+            return false;
+        }
+    }
+
+    // Load optional sidecar XML metadata
+    std::string finalXml = xmlPath.empty() ? DefaultMetaPath(dmeshPath) : xmlPath;
+    std::ifstream xmlCheck(finalXml);
+    if (xmlCheck.is_open())
+    {
+        xmlCheck.close();
+        std::string xmlErr;
+        if (!LoadMetaXML(finalXml, outAsset.meta, &xmlErr))
+        {
+            std::cerr << "[DMeshIO] Warning: failed to parse metadata XML (" << finalXml << "): " << xmlErr << "\n";
+        }
+    }
+
+    return true;
+}
+
+std::unique_ptr<DMeshModel> DMeshIO::LoadModel(const std::string& dmeshPath, const std::string& xmlPath, std::string* outError)
+{
+    DMesh::CPUAsset cpu;
+    if (!LoadCPU(dmeshPath, cpu, xmlPath, outError))
+        return nullptr;
+
+    auto model = std::make_unique<DMeshModel>();
+    model->m_SourcePath = dmeshPath;
+    model->Upload(cpu);
+    return model;
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="stalagmite" mesh="stalagmite.dmesh" category="prop" author="dmesh_compiler" />
+  <Stats vertices="192" triangles="64" submeshes="1" sockets="0" />
+  <Bounds min="-0.422 -0.046 -0.367" max="0.594 1.450 0.349" />
+  <Physics solid="true" collider="aabb" tag="rock" />
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0" />
+  <Materials>
+    <Material name="wet_stone" color="0.180 0.190 0.220" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85" />
+  </Materials>
+  <Sockets />
+</DepthsAsset>

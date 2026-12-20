@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="elevator_door" mesh="elevator_door.dmesh" category="extraction" author="dmesh_compiler" />
+  <Stats vertices="504" triangles="168" submeshes="1" sockets="0" />
+  <Bounds min="-1.600 0.030 -0.060" max="1.600 3.220 0.060" />
+  <Physics solid="true" collider="aabb" tag="elevator_door" />
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0" />
+  <Materials>
+    <Material name="gate_steel" color="0.280 0.260 0.240" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.60" />
+  </Materials>
+  <Sockets />
+</DepthsAsset>
