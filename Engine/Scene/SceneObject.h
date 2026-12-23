@@ -5,6 +5,7 @@
 #include <vector>
 #include <type_traits>
 #include <utility>
+#include <stdexcept>
 
 #include "Component.h"
 
@@ -20,10 +21,18 @@ public:
                       "T must derive from Component");
 
         auto comp = std::make_unique<T>(std::forward<Args>(args)...);
-        comp->m_Owner = this;
-
         T& ref = *comp;
-        m_Components.push_back(std::move(comp));
+        AddComponentInstance(std::move(comp));
+        return ref;
+    }
+
+    Component& AddComponentInstance(std::unique_ptr<Component> component)
+    {
+        if (!component)
+            throw std::invalid_argument("Cannot add a null component to a SceneObject.");
+        component->m_Owner = this;
+        Component& ref = *component;
+        m_Components.push_back(std::move(component));
         return ref;
     }
 

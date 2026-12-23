@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <DepthsAsset format="dmesh" version="1">
-  <Info name="elevator_cage" mesh="elevator_cage.dmesh" category="extraction" author="dmesh_compiler" />
+  <Info name="elevator_cage" mesh="elevator_cage.dmesh" category="extraction" author="TheDepths" />
   <Stats vertices="1116" triangles="372" submeshes="3" sockets="3" />
   <Bounds min="-1.850 -0.020 -1.850" max="1.850 10.000 1.870" />
   <Physics solid="false" collider="aabb" tag="elevator" />

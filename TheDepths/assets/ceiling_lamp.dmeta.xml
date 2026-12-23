@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <DepthsAsset format="dmesh" version="1">
-  <Info name="ceiling_lamp" mesh="ceiling_lamp.dmesh" category="prop" author="dmesh_compiler" />
+  <Info name="ceiling_lamp" mesh="ceiling_lamp.dmesh" category="prop" author="TheDepths" />
   <Stats vertices="252" triangles="84" submeshes="2" sockets="1" />
   <Bounds min="-0.260 -0.803 -0.225" max="0.260 0.000 0.225" />
   <Physics solid="false" collider="aabb" tag="lamp" />

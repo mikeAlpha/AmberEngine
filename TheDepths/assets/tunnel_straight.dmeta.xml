@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <DepthsAsset format="dmesh" version="1">
-  <Info name="tunnel_straight" mesh="tunnel_straight.dmesh" category="architecture" author="dmesh_compiler" />
+  <Info name="tunnel_straight" mesh="tunnel_straight.dmesh" category="architecture" author="TheDepths" />
   <Stats vertices="168" triangles="56" submeshes="2" sockets="2" />
   <Bounds min="-3.000 0.000 -3.000" max="3.000 4.100 3.000" />
   <Physics solid="false" collider="aabb" tag="tunnel" />

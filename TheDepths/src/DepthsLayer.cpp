@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 
 #ifndef DEPTHS_ASSETS_DIR
@@ -44,6 +45,7 @@ DepthsLayer::~DepthsLayer() = default;
 
 void DepthsLayer::OnAttach()
 {
+    RegisterMineSceneComponents();
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
@@ -82,23 +84,108 @@ void DepthsLayer::OnAttach()
     glBindVertexArray(0);
 
     std::string err;
-    if (!m_Level.Build(m_AssetsDir, &err))
+    const std::filesystem::path sceneDirectory = std::filesystem::path(m_AssetsDir).parent_path();
+    std::filesystem::path scenePath = sceneDirectory / "scenes" / "the_depths.dscene";
+    std::error_code fileError;
+    bool sceneExists = std::filesystem::exists(scenePath, fileError);
+    if (fileError)
+    {
+        m_LoadFailed = true;
+        m_LoadError = "Could not inspect scene file '" + scenePath.string() + "': " + fileError.message();
+        std::cerr << "[THE DEPTHS] " << m_LoadError << "\n";
+        return;
+    }
+    if (!sceneExists)
+    {
+        const std::filesystem::path packagedScenePath = sceneDirectory / "scene" / "the_depths.dscene";
+        sceneExists = std::filesystem::exists(packagedScenePath, fileError);
+        if (fileError)
+        {
+            m_LoadFailed = true;
+            m_LoadError = "Could not inspect scene file '" + packagedScenePath.string() +
+                          "': " + fileError.message();
+            std::cerr << "[THE DEPTHS] " << m_LoadError << "\n";
+            return;
+        }
+        if (sceneExists)
+            scenePath = packagedScenePath;
+    }
+
+    if (sceneExists)
+    {
+        const bool sceneIsFile = std::filesystem::is_regular_file(scenePath, fileError);
+        if (fileError)
+        {
+            err = "Could not inspect scene file '" + scenePath.string() + "': " + fileError.message();
+        }
+        else if (!sceneIsFile)
+        {
+            err = "Scene path is not a regular file: " + scenePath.string();
+        }
+        else if (!m_Level.LoadScene(scenePath.string(), m_AssetsDir, m_WorldShader.get(), &err))
+        {
+            m_LoadFailed = true;
+            m_LoadError = err;
+            std::cerr << "[THE DEPTHS] " << err << "\n";
+            return;
+        }
+        if (!err.empty())
+        {
+            m_LoadFailed = true;
+            m_LoadError = err;
+            std::cerr << "[THE DEPTHS] " << err << "\n";
+            return;
+        }
+        std::cout << "[THE DEPTHS] Loaded scene " << scenePath.string() << "\n";
+    }
+    else if (!m_Level.Build(m_AssetsDir, &err))
     {
         m_LoadFailed = true;
         m_LoadError = err;
         std::cerr << "[THE DEPTHS] " << err << "\n";
         return;
     }
+    else
+    {
+        std::error_code directoryError;
+        std::filesystem::create_directories(scenePath.parent_path(), directoryError);
+        if (directoryError)
+        {
+            std::cerr << "[THE DEPTHS] Could not create scene directory '" << scenePath.parent_path().string()
+                      << "': " << directoryError.message() << "\n";
+        }
+        else if (!m_Level.SaveScene(scenePath.string(), &err))
+        {
+            std::cerr << "[THE DEPTHS] Could not save initial .dscene '" << scenePath.string()
+                      << "': " << err << "\n";
+        }
+        else
+        {
+            std::cout << "[THE DEPTHS] Created scene " << scenePath.string() << "\n";
+        }
+    }
 
     m_InspectorModels = m_Level.GetAllLoadedModels();
     Scene& scene = m_Level.GetScene();
-    m_PlayerObject = &scene.CreateObject("player");
-    m_Player = &m_PlayerObject->AddComponent<MinePlayerComponent>();
+    m_PlayerObject = scene.FindObject("player");
+    if (!m_PlayerObject)
+        m_PlayerObject = &scene.CreateObject("player");
+    m_Player = m_PlayerObject->GetComponent<MinePlayerComponent>();
+    if (!m_Player)
+        m_Player = &m_PlayerObject->AddComponent<MinePlayerComponent>();
 
-    m_CreatureObject = &scene.CreateObject("creature");
-    m_Creature = &m_CreatureObject->AddComponent<CreatureAI>();
-    auto& creatureRender = m_CreatureObject->AddComponent<RenderComponent>();
-    creatureRender.DMeshPtr = m_Level.GetModel("creature");
+    m_CreatureObject = scene.FindObject("creature");
+    if (!m_CreatureObject)
+        m_CreatureObject = &scene.CreateObject("creature");
+    m_Creature = m_CreatureObject->GetComponent<CreatureAI>();
+    if (!m_Creature)
+        m_Creature = &m_CreatureObject->AddComponent<CreatureAI>();
+    auto* creatureRender = m_CreatureObject->GetComponent<RenderComponent>();
+    if (!creatureRender)
+        creatureRender = &m_CreatureObject->AddComponent<RenderComponent>();
+    creatureRender->DMeshPtr = m_Level.GetModel("creature");
+    if (creatureRender->DMeshPtr)
+        creatureRender->AssetPath = std::filesystem::path(creatureRender->DMeshPtr->GetSourcePath()).filename().string();
 
     m_ElevatorCageObject = scene.FindObject("elevator-cage");
     m_ElevatorDoorObject = scene.FindObject("elevator-door");
@@ -943,7 +1030,7 @@ void DepthsLayer::OnImGuiRender()
         ImGui::Begin("Asset Error", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse);
         ImGui::TextColored({ 1, 0.3f, 0.3f, 1 }, "Failed to load THE DEPTHS .dmesh assets:");
         ImGui::TextWrapped("%s", m_LoadError.c_str());
-        ImGui::Text("Run: dmesh_compiler --generate-depths TheDepths/assets");
+        ImGui::Text("Run: build.cmd to export the scene's assets and .dscene");
         ImGui::End();
         return;
     }

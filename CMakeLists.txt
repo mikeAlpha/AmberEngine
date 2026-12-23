@@ -50,6 +50,8 @@ project(AmberEngine C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+include(cmake/AmberSceneTools.cmake)
+
 add_subdirectory(Engine)
 add_subdirectory(Tools)
 add_subdirectory(TheDepths)

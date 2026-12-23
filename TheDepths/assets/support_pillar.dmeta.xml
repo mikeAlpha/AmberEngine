@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <DepthsAsset format="dmesh" version="1">
-  <Info name="support_pillar" mesh="support_pillar.dmesh" category="architecture" author="dmesh_compiler" />
+  <Info name="support_pillar" mesh="support_pillar.dmesh" category="architecture" author="TheDepths" />
   <Stats vertices="252" triangles="84" submeshes="2" sockets="1" />
   <Bounds min="-2.760 -0.050 -0.210" max="2.760 4.060 0.210" />
   <Physics solid="false" collider="aabb" tag="support" />

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <DepthsAsset format="dmesh" version="1">
-  <Info name="mine_rail" mesh="mine_rail.dmesh" category="architecture" author="dmesh_compiler" />
+  <Info name="mine_rail" mesh="mine_rail.dmesh" category="architecture" author="TheDepths" />
   <Stats vertices="288" triangles="96" submeshes="2" sockets="0" />
   <Bounds min="-0.850 -0.005 -3.000" max="0.850 0.145 3.000" />
   <Physics solid="false" collider="aabb" tag="rail" />

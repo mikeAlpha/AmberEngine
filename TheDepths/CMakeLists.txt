@@ -1,9 +1,27 @@
+set(THE_DEPTHS_SCENE_MODULE
+    src/MineLevel.cpp
+    src/MineLevelAssets.cpp
+    src/MineLevelSceneModule.cpp
+)
+
 add_executable(TheDepths
     src/main.cpp
     src/SoundEngine.cpp
-    src/MineLevel.cpp
+    ${THE_DEPTHS_SCENE_MODULE}
     src/CreatureAI.cpp
     src/DepthsLayer.cpp
+)
+
+amber_register_scene_module(dmesh_compiler "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    ${THE_DEPTHS_SCENE_MODULE}
+)
+amber_register_scene_module(LevelEditor "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    ${THE_DEPTHS_SCENE_MODULE}
+)
+amber_configure_scene_export(
+    depths
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+    "${CMAKE_CURRENT_SOURCE_DIR}/scenes/the_depths.dscene"
 )
 
 target_link_libraries(TheDepths PRIVATE Engine)

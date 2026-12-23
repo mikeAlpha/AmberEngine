@@ -12,7 +12,7 @@ Blender (.obj/.fbx/.gltf)                       ▼
    └─► dmesh_compiler --convert       ──►  Engine/Assets/DMeshLoader (DMeshIO::LoadModel)
                                                 │
 Procedural starter assets                       ▼
-   └─► dmesh_compiler --generate-depths    OpenGL 3.3 Core Rendering + F2 Inspector
+   └─► MineLevel::BuildAssets ──► dmesh_compiler --export-assets
 ```
 
 ## Binary Format: `.dmesh` (v1, Little-Endian)
@@ -64,8 +64,11 @@ Parsed and written by the zero-dependency [XmlParser.h](../Engine/Assets/XmlPars
 
 ### 2. From C++ CLI (`dmesh_compiler`)
 ```powershell
-# Generate the full 12-asset low-poly mine library
-.\build\Tools\dmesh_compiler.exe --generate-depths TheDepths\assets
+# Save the assets defined by the registered scene module
+.\build\Tools\dmesh_compiler.exe --export-assets depths TheDepths\assets
+
+# Serialize a registered scene type into XML and verify it reloads
+.\build\Tools\dmesh_compiler.exe --export-scene depths TheDepths\assets TheDepths\scenes\the_depths.dscene
 
 # Convert any Blender-exported OBJ/FBX/GLTF to .dmesh + .dmeta.xml
 .\build\Tools\dmesh_compiler.exe --convert path\to\model.obj TheDepths\assets\model.dmesh prop
@@ -78,7 +81,59 @@ Parsed and written by the zero-dependency [XmlParser.h](../Engine/Assets/XmlPars
 
 # Dump .dmesh back to Wavefront .obj to inspect inside Blender
 .\build\Tools\dmesh_compiler.exe --dump-obj TheDepths\assets\creature.dmesh creature_roundtrip.obj
+
+# Package a scene definition and all files under its asset directory into one compressed file
+.\build\Tools\dmesh_compiler.exe --package-scene path\to\scene.dscene TheDepths\assets path\to\scene.dscenepack
+
+# Validate a serialized scene definition
+.\build\Tools\dmesh_compiler.exe --validate-scene path\to\scene.dscene
+
+# Save and reload a scene to verify its serialization round-trip
+.\build\Tools\dmesh_compiler.exe --roundtrip-scene path\to\scene.dscene path\to\scene.roundtrip.dscene
+
+# Extract a package for inspection or deployment
+.\build\Tools\dmesh_compiler.exe --extract-scene path\to\scene.dscenepack extracted_scene
 ```
+
+`.dscene` files are versioned XML scene descriptions. The engine's `SceneSerializer` can save and load scene objects and registered serializable components; runtime-only components are omitted when saving. `--package-scene` stores that XML file and every regular file in the supplied asset directory recursively in one LZ4-compressed `.dscenepack` archive.
+
+After extracting a package, runtime code can load the scene and bind its assets:
+
+```cpp
+std::string error;
+if (!scene.LoadFromFile("extracted_scene/scene/the_depths.dscene", &error) ||
+    !scene.LoadAssets("extracted_scene/assets", worldShader, &error))
+{
+    // Surface error to the application's logger or UI.
+}
+```
+
+`LoadAssets` must run while an OpenGL context is current. It loads and caches referenced `.dmesh` models, generates meshes for `GridGround` components, and assigns the provided shader. Registered scene-specific component types must be registered before `LoadFromFile`.
+
+THE DEPTHS loads `scenes/the_depths.dscene` beside its asset directory, or `scene/the_depths.dscene` from an extracted `.dscenepack`. If neither exists, it saves the current starter mine under `scenes/` on first run; subsequent starts use the saved scene. The mine loader derives its grid and player, creature, and elevator spawn positions from `GridGround` (`P`, `C`, and `E` cells), and requires objects named `elevator-cage`, `elevator-door`, and `pickaxe-viewmodel`.
+
+Scene implementations derive from `AbstractScene` and register a factory by type name. Their `BuildAssets` method returns CPU mesh data and metadata; `dmesh_compiler --export-assets <scene_type> <out_dir>` writes the `.dmesh` and `.dmeta.xml` files. The compiler's `--export-scene <scene_type> <asset_dir> <out.dscene>` builds, saves, and reloads the registered scene implementation; scene construction, objects, and colliders come from that implementation's `Build` method. Game projects connect their module sources and default export using shared CMake helpers:
+
+```cmake
+set(MY_GAME_SCENE_MODULE
+    src/GameScene.cpp
+    src/GameSceneModule.cpp
+)
+amber_register_scene_module(dmesh_compiler "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    ${MY_GAME_SCENE_MODULE}
+)
+amber_configure_scene_export(
+    my_game
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+    "${CMAKE_CURRENT_SOURCE_DIR}/scenes/main.dscene"
+)
+```
+
+The scene module registers its scene factory and custom serializable component factories; its sources are linked into `dmesh_compiler`, not embedded in the compiler implementation. `cmake --build <build_dir> --target export_scene` first asks that module for its CPU assets, saves them, then builds and serializes the scene. THE DEPTHS currently registers as `depths`; other projects can provide their own `BuildAssets` implementation and scene module without changing `Tools/dmesh_compiler.cpp` or `Tools/CMakeLists.txt`.
+
+## Level Editor
+
+Run `build.cmd -l TheDepths` (or `./build.sh -l TheDepths`) to build and launch the ImGui Level Editor for that project. It enumerates `.dscene` files under `<project>/scenes`, displays every scene object in the hierarchy, loads its render assets from `<project>/assets`, and lets you edit position, rotation, scale, and visibility. Click an object in the viewport to select it; use the Move/Rotate/Scale gizmo buttons or `W`/`E`/`R` to choose a mode, then drag an axis or the center handle (Move/Scale) to transform it. The `Project Meshes` section can add any `.dmesh` under `<project>/assets` to the scene, or `Import .dmesh...` copies a selected mesh file (and an available `.dmeta.xml` sidecar) into the project assets before adding it. `Refresh Assets` rescans that directory. `Remove Selected Object` removes the selected object from the scene after confirmation, without deleting its asset file. `Save Scene` or Ctrl+S writes the changes back to the open XML file.
 
 ### 3. Inside THE DEPTHS (`build\TheDepths\TheDepths.exe`)
 Press **`F2`** at any time (title screen, pause menu, or in-game) to open the live **`.dmesh` / XML Asset Inspector** with:

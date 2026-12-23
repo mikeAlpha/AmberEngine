@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MineSceneComponents.h"
+#include "Scene/AbstractScene.h"
 #include "Scene/Scene.h"
 
 #include <glm/glm.hpp>
@@ -9,17 +10,23 @@
 #include <vector>
 
 class DMeshModel;
+class Shader;
 
-class MineLevel
+class MineLevel : public AbstractScene
 {
 public:
     static constexpr float TILE_SIZE = 6.0f;
     static constexpr float WALL_HEIGHT = 4.2f;
 
-    bool Build(const std::string& assetsDir, std::string* outError = nullptr);
+    bool Build(const std::string& assetsDir, std::string* outError = nullptr) override;
+    bool BuildAssets(std::vector<SceneAssetData>& outAssets,
+                     std::string* outError = nullptr) override;
+    bool SaveScene(const std::string& scenePath, std::string* outError = nullptr) const override;
+    bool LoadScene(const std::string& scenePath, const std::string& assetsDir,
+                   Shader* shader, std::string* outError = nullptr) override;
     void ResetOres();
-    Scene& GetScene() { return m_Scene; }
-    const Scene& GetScene() const { return m_Scene; }
+    Scene& GetScene() override { return m_Scene; }
+    const Scene& GetScene() const override { return m_Scene; }
     const std::vector<SceneObject*>& GetOreObjects() const { return m_OreObjects; }
 
     bool IsSolidAt(int gx, int gz) const;
@@ -41,13 +48,14 @@ public:
     glm::vec3 GetElevatorCenter() const { return m_ElevatorCenter; }
     glm::vec3 GetElevatorLeverPos() const { return m_ElevatorLeverPos; }
 
-    DMeshModel* GetCaveShell() const { return m_CaveShell.get(); }
+    DMeshModel* GetCaveShell() const { return m_CaveShell; }
     DMeshModel* GetModel(const std::string& key) const;
     int GetTotalOreValueAvailable() const { return m_TotalOreValue; }
     std::vector<std::pair<std::string, DMeshModel*>> GetAllLoadedModels() const;
 
 private:
-    void BuildCaveMesh();
+    bool LoadModels(const std::string& assetsDir, std::string* outError);
+    bool BuildCaveMesh(std::string* outError);
 
     int m_Width = 0;
     int m_Height = 0;
@@ -59,7 +67,8 @@ private:
     glm::vec3 m_ElevatorLeverPos{ 0.0f };
     int m_TotalOreValue = 0;
 
-    std::unique_ptr<DMeshModel> m_CaveShell;
+    std::unique_ptr<DMeshModel> m_OwnedCaveShell;
+    DMeshModel* m_CaveShell = nullptr;
     std::unique_ptr<DMeshModel> m_OreGold;
     std::unique_ptr<DMeshModel> m_OreCrystal;
     std::unique_ptr<DMeshModel> m_SupportPillar;

@@ -10,6 +10,7 @@ libs/
 *.dylib
 *.dll
 *.exe
+*.dscenepack
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake

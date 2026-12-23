@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <DepthsAsset format="dmesh" version="1">
-  <Info name="creature" mesh="creature.dmesh" category="entity" author="dmesh_compiler" />
+  <Info name="creature" mesh="creature.dmesh" category="entity" author="TheDepths" />
   <Stats vertices="1296" triangles="432" submeshes="3" sockets="2" />
   <Bounds min="-0.715 -0.023 -0.401" max="0.733 2.744 0.693" />
   <Physics solid="true" collider="aabb" tag="creature" />

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <DepthsAsset format="dmesh" version="1">
-  <Info name="ore_vein_crystal" mesh="ore_vein_crystal.dmesh" category="mineable" author="dmesh_compiler" />
+  <Info name="ore_vein_crystal" mesh="ore_vein_crystal.dmesh" category="mineable" author="TheDepths" />
   <Stats vertices="630" triangles="210" submeshes="2" sockets="2" />
   <Bounds min="-0.759 -0.029 -0.580" max="0.798 1.222 0.831" />
   <Physics solid="true" collider="aabb" tag="ore" />

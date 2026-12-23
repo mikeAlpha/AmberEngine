@@ -4,7 +4,7 @@ AmberEngine is a C++17 OpenGL game engine with **THE DEPTHS**, a first-person lo
 
 ## Repository layout
 
-- `Engine/` — engine code, rendering, platform support, and asset loading.
+- `Engine/` — engine code, rendering, platform support, scene serialization, reusable grid-ground generation, collider primitives, and asset loading.
 - `TheDepths/` — THE DEPTHS game, gameplay code, and `.dmesh` assets.
 - `Tools/` — the `dmesh_compiler` utility and Blender asset scripts.
 - `Engine/libs/` — GLFW, GLM, and ImGui Git submodules; the build scripts initialize them.
@@ -58,7 +58,15 @@ Run from Git Bash or another Bash environment with Git and CMake available:
 
 The same `-d` (Debug), `-r` (Release), and `-c` (clean) options are supported.
 
-Both scripts synchronize and initialize Git submodules before configuring and building with CMake. Successful builds show a short status message; if a build fails, the scripts print the CMake build log.
+Launch the Level Editor for a project (for example `TheDepths`) with:
+
+```bat
+build.cmd -l TheDepths
+```
+
+In Bash, use `./build.sh -l TheDepths`. The editor reads `.dscene` files from the project's `scenes/` directory, loads referenced models from `assets/`, and saves edited transforms back to the selected scene.
+
+Both scripts synchronize and initialize Git submodules before configuring and building with CMake. Normal Debug/Release builds invoke the project's `export_scene` CMake target; THE DEPTHS configures that target to save assets provided by `MineLevel::BuildAssets` and generate `scenes/the_depths.dscene`. Release builds also stage the generated assets and scene. The `-l` option builds and launches only the Level Editor. Successful builds show a short status message; if a build fails, the scripts print the CMake build log.
 
 ## Build outputs
 
@@ -91,4 +99,8 @@ Run the packaged game with `Release\TheDepths.exe`.
 
 ## Asset tools
 
-`dmesh_compiler` can generate and verify the game's starter assets. The Blender scripts export models to the project's `.dmesh` format. See [`Tools/PIPELINE.md`](Tools/PIPELINE.md) for conversion, inspection, verification, and Blender usage details.
+`dmesh_compiler` provides reusable mesh conversion/inspection and scene asset export, serialization, validation, and packaging commands. Scene modules supply CPU mesh assets; the compiler writes the `.dmesh` and metadata files. The Blender scripts also export models to `.dmesh`. See [`Tools/PIPELINE.md`](Tools/PIPELINE.md) for details.
+
+The Engine's `Scene::LoadFromFile` loads scene XML; call `Scene::LoadAssets` with the extracted package's `assets` directory and an active OpenGL shader to resolve model references and generate serialized grid-ground meshes. See [`Tools/PIPELINE.md`](Tools/PIPELINE.md) for a runtime example.
+
+THE DEPTHS loads [`TheDepths/scenes/the_depths.dscene`](TheDepths/scenes/the_depths.dscene) beside its asset directory (or `scene/the_depths.dscene` in an extracted scene package). If no scene exists, it writes the current starter mine on first run. Scene implementations register a type with `AbstractScene` and use `amber_register_scene_module` plus `amber_configure_scene_export` to connect their scene module and export profile to the generic compiler; see [`Tools/PIPELINE.md`](Tools/PIPELINE.md). The mine scene must retain its `P`, `C`, and `E` grid markers and named elevator and pickaxe objects expected by gameplay.

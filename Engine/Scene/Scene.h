@@ -3,16 +3,23 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "SceneObject.h"
 #include "Components/TransformComponent.h"
 #include "Components/RenderComponent.h"
+#include "Components/GridGroundComponent.h"
 #include "Renderer/Renderer.h"
 #include "Assets/DMeshLoader.h"
+
+class SceneSerializer;
+class Shader;
 
 class Scene
 {
 public:
+    std::string Name = "Untitled";
+
     SceneObject& CreateObject(const std::string& name = {})
     {
         m_Objects.push_back(std::make_unique<SceneObject>(name));
@@ -39,7 +46,16 @@ public:
         return nullptr;
     }
 
-    void Clear() { m_Objects.clear(); }
+    void Clear()
+    {
+        m_Objects.clear();
+        m_RuntimeModels.clear();
+    }
+    void SetName(std::string name) { Name = std::move(name); }
+    bool SaveToFile(const std::string& path, std::string* outError = nullptr) const;
+    bool LoadFromFile(const std::string& path, std::string* outError = nullptr);
+    bool LoadAssets(const std::string& assetDirectory, Shader* shader,
+                    std::string* outError = nullptr);
 
     bool DestroyObject(const SceneObject* object)
     {
@@ -114,5 +130,6 @@ public:
     }
 
 private:
+    std::vector<std::unique_ptr<DMeshModel>> m_RuntimeModels;
     std::vector<std::unique_ptr<SceneObject>> m_Objects;
 };

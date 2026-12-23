@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <DepthsAsset format="dmesh" version="1">
-  <Info name="mine_crate" mesh="mine_crate.dmesh" category="prop" author="dmesh_compiler" />
+  <Info name="mine_crate" mesh="mine_crate.dmesh" category="prop" author="TheDepths" />
   <Stats vertices="108" triangles="36" submeshes="2" sockets="0" />
   <Bounds min="-0.480 0.000 -0.480" max="0.480 0.910 0.480" />
   <Physics solid="true" collider="aabb" tag="prop" />

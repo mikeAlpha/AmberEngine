@@ -1,78 +1,21 @@
 #include "MineLevel.h"
 #include "Assets/DMeshLoader.h"
+#include "Scene/Components/GridGroundComponent.h"
 
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
+#include <limits>
 #include <queue>
 
 namespace
 {
-    float HashF(uint32_t x)
-    {
-        x ^= x >> 16;
-        x *= 0x7feb352du;
-        x ^= x >> 15;
-        x *= 0x846ca68bu;
-        x ^= x >> 16;
-        return static_cast<float>(x & 0xFFFFu) / 65535.0f;
-    }
-
-    bool RayIntersectsAABB(const glm::vec3& origin, const glm::vec3& dir, const AABB& box, float maxDist, float& outT)
-    {
-        float tMin = 0.0f;
-        float tMax = maxDist;
-
-        for (int i = 0; i < 3; ++i)
-        {
-            if (std::fabs(dir[i]) < 1e-6f)
-            {
-                if (origin[i] < box.min[i] || origin[i] > box.max[i])
-                    return false;
-            }
-            else
-            {
-                float inv = 1.0f / dir[i];
-                float t1 = (box.min[i] - origin[i]) * inv;
-                float t2 = (box.max[i] - origin[i]) * inv;
-                if (t1 > t2) std::swap(t1, t2);
-                tMin = std::max(tMin, t1);
-                tMax = std::min(tMax, t2);
-                if (tMin > tMax)
-                    return false;
-            }
-        }
-        outT = tMin;
-        return true;
-    }
-
-    void PushQuad(DMesh::CPUAsset& cpu, uint32_t& seed,
-                  const glm::vec3& a, const glm::vec3& b, const glm::vec3& c, const glm::vec3& d,
-                  const glm::vec3& baseCol, float jitter)
-    {
-        auto tri = [&](const glm::vec3& p0, const glm::vec3& p1, const glm::vec3& p2) {
-            glm::vec3 n = glm::cross(p1 - p0, p2 - p0);
-            float len = glm::length(n);
-            if (len < 1e-6f) return;
-            n /= len;
-            float j = (HashF(seed++) - 0.5f) * 2.0f * jitter;
-            glm::vec3 col = glm::clamp(baseCol + glm::vec3(j), glm::vec3(0.0f), glm::vec3(1.0f));
-            uint32_t base = static_cast<uint32_t>(cpu.vertices.size());
-            cpu.vertices.push_back({ p0.x, p0.y, p0.z, n.x, n.y, n.z, 0.0f, 0.0f, col.r, col.g, col.b });
-            cpu.vertices.push_back({ p1.x, p1.y, p1.z, n.x, n.y, n.z, 1.0f, 0.0f, col.r, col.g, col.b });
-            cpu.vertices.push_back({ p2.x, p2.y, p2.z, n.x, n.y, n.z, 1.0f, 1.0f, col.r, col.g, col.b });
-            cpu.indices.push_back(base + 0);
-            cpu.indices.push_back(base + 1);
-            cpu.indices.push_back(base + 2);
-        };
-        tri(a, b, c);
-        tri(a, c, d);
-    }
 }
 
-bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
+bool MineLevel::LoadModels(const std::string& assetsDir, std::string* outError)
 {
     auto loadOne = [&](const std::string& filename, std::unique_ptr<DMeshModel>& target) -> bool {
         std::string fullPath = assetsDir + "/" + filename;
@@ -90,7 +33,7 @@ bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
     if (!loadOne("ore_vein_crystal.dmesh", m_OreCrystal)) return false;
     if (!loadOne("support_pillar.dmesh", m_SupportPillar)) return false;
     if (!loadOne("ceiling_lamp.dmesh", m_CeilingLamp)) return false;
-    if (!loadOne("pickaxe.dmesh", m_Pickaxe)) return false;
+    if (!loadOne("pickaxe_2.dmesh", m_Pickaxe)) return false;
     if (!loadOne("elevator_cage.dmesh", m_ElevatorCage)) return false;
     if (!loadOne("elevator_door.dmesh", m_ElevatorDoor)) return false;
     if (!loadOne("mine_crate.dmesh", m_Crate)) return false;
@@ -98,8 +41,18 @@ bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
     if (!loadOne("creature.dmesh", m_Creature)) return false;
     if (!loadOne("mine_rail.dmesh", m_MineRail)) return false;
     if (!loadOne("tunnel_straight.dmesh", m_TunnelTile)) return false;
+    return true;
+}
 
+bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
+{
     m_Scene.Clear();
+    m_OwnedCaveShell.reset();
+    m_CaveShell = nullptr;
+    if (!LoadModels(assetsDir, outError))
+        return false;
+
+    m_Scene.SetName("The Depths");
     m_OreObjects.clear();
 
     size_t propId = 0;
@@ -115,6 +68,8 @@ bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
         transform->Scale = scale;
         auto& render = object.AddComponent<RenderComponent>();
         render.DMeshPtr = GetModel(key);
+        if (render.DMeshPtr)
+            render.AssetPath = std::filesystem::path(render.DMeshPtr->GetSourcePath()).filename().string();
         return object;
     };
     auto addLight = [&](const glm::vec3& position, const glm::vec3& color,
@@ -285,11 +240,8 @@ bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
     addModelObject("support_pillar", GridToWorld(1, 4, 0.0f), 0.0f, glm::vec3(1.0f));
     addModelObject("support_pillar", GridToWorld(9, 4, 0.0f), 0.0f, glm::vec3(1.0f));
 
-    BuildCaveMesh();
-    SceneObject& cave = m_Scene.CreateObject("cave-shell");
-    auto& caveRender = cave.AddComponent<RenderComponent>();
-    caveRender.DMeshPtr = m_CaveShell.get();
-    caveRender.UseDMeshEmissive = false;
+    if (!BuildCaveMesh(outError))
+        return false;
 
     addModelObject("elevator_cage", m_ElevatorCenter, 0.0f, glm::vec3(1.0f), "elevator-cage");
     addModelObject("elevator_door", m_ElevatorCenter + glm::vec3(0.0f, 0.0f, 1.76f),
@@ -300,6 +252,146 @@ bool MineLevel::Build(const std::string& assetsDir, std::string* outError)
     std::cout << "[MineLevel] Built " << m_Width << "x" << m_Height << " mine ("
               << m_OreObjects.size() << " ore nodes, total ore=" << m_TotalOreValue
               << ", " << lightId << " lights)\n";
+    return true;
+}
+
+bool MineLevel::SaveScene(const std::string& scenePath, std::string* outError) const
+{
+    if (m_Scene.GetObjects().empty())
+    {
+        if (outError) *outError = "Cannot save an empty MineLevel scene.";
+        return false;
+    }
+    return m_Scene.SaveToFile(scenePath, outError);
+}
+
+bool MineLevel::LoadScene(const std::string& scenePath, const std::string& assetsDir,
+                          Shader* shader, std::string* outError)
+{
+    m_OwnedCaveShell.reset();
+    m_CaveShell = nullptr;
+    m_OreObjects.clear();
+    m_WalkableCells.clear();
+    m_Grid.clear();
+    m_Width = 0;
+    m_Height = 0;
+    m_TotalOreValue = 0;
+
+    if (!LoadModels(assetsDir, outError))
+        return false;
+    if (!m_Scene.LoadFromFile(scenePath, outError))
+        return false;
+
+    const GridGroundComponent* grid = nullptr;
+    SceneObject* gridObject = nullptr;
+    for (const auto& object : m_Scene.GetObjects())
+    {
+        for (const auto& component : object->GetComponents())
+        {
+            if (const auto* candidate = dynamic_cast<const GridGroundComponent*>(component.get()))
+            {
+                if (grid)
+                {
+                    if (outError) *outError = "The mine .dscene must contain exactly one GridGround component.";
+                    return false;
+                }
+                grid = candidate;
+                gridObject = object.get();
+            }
+        }
+    }
+
+    if (!grid || grid->cells.empty() || grid->cells.front().empty() ||
+        grid->cells.size() > static_cast<size_t>(std::numeric_limits<int>::max()) ||
+        grid->cells.front().size() > static_cast<size_t>(std::numeric_limits<int>::max()))
+    {
+        if (outError) *outError = "The mine .dscene requires a non-empty, valid GridGround component.";
+        return false;
+    }
+
+    m_Grid = grid->cells;
+    m_Height = static_cast<int>(m_Grid.size());
+    m_Width = static_cast<int>(m_Grid.front().size());
+
+    int playerSpawnCount = 0;
+    int creatureSpawnCount = 0;
+    int elevatorCount = 0;
+    for (int gz = 0; gz < m_Height; ++gz)
+    {
+        const auto& row = m_Grid[static_cast<size_t>(gz)];
+        if (row.size() != static_cast<size_t>(m_Width))
+        {
+            if (outError) *outError = "The mine .dscene GridGround rows must all have the same width.";
+            return false;
+        }
+        for (int gx = 0; gx < m_Width; ++gx)
+        {
+            const char cell = row[static_cast<size_t>(gx)];
+            if (std::string("#.EPGKLCRBS").find(cell) == std::string::npos)
+            {
+                if (outError) *outError = "Unsupported cell '" + std::string(1, cell) +
+                                          "' in the mine .dscene GridGround.";
+                return false;
+            }
+            if (cell == '#')
+                continue;
+
+            m_WalkableCells.push_back({ gx, gz });
+            const glm::vec3 center = GridToWorld(gx, gz, 0.0f);
+            if (cell == 'P')
+            {
+                m_PlayerSpawn = center;
+                ++playerSpawnCount;
+            }
+            else if (cell == 'C')
+            {
+                m_CreatureSpawn = center;
+                ++creatureSpawnCount;
+            }
+            else if (cell == 'E')
+            {
+                m_ElevatorCenter = center;
+                ++elevatorCount;
+            }
+        }
+    }
+
+    if (playerSpawnCount != 1 || creatureSpawnCount != 1 || elevatorCount != 1)
+    {
+        if (outError) *outError = "The mine .dscene GridGround must contain exactly one P, C, and E cell.";
+        return false;
+    }
+    m_ElevatorLeverPos = m_ElevatorCenter + glm::vec3(1.25f, 1.45f, 1.25f);
+
+    if (!m_Scene.FindObject("elevator-cage") ||
+        !m_Scene.FindObject("elevator-door") ||
+        !m_Scene.FindObject("pickaxe-viewmodel"))
+    {
+        if (outError) *outError = "The mine .dscene is missing elevator-cage, elevator-door, or pickaxe-viewmodel.";
+        return false;
+    }
+
+    if (!m_Scene.LoadAssets(assetsDir, shader, outError))
+        return false;
+
+    auto* groundRender = gridObject->GetComponent<RenderComponent>();
+    if (!groundRender || !groundRender->DMeshPtr)
+    {
+        if (outError) *outError = "The mine .dscene GridGround did not produce a render mesh.";
+        return false;
+    }
+    m_CaveShell = groundRender->DMeshPtr;
+
+    for (const auto& object : m_Scene.GetObjects())
+    {
+        if (object->GetComponent<MineOreComponent>())
+        {
+            auto* ore = object->GetComponent<MineOreComponent>();
+            m_OreObjects.push_back(object.get());
+            m_TotalOreValue += ore->oreValue;
+        }
+    }
+
     return true;
 }
 
@@ -315,104 +407,26 @@ void MineLevel::ResetOres()
     }
 }
 
-void MineLevel::BuildCaveMesh()
+bool MineLevel::BuildCaveMesh(std::string* outError)
 {
+    SceneObject& ground = m_Scene.CreateObject("cave-shell");
+    auto& grid = ground.AddComponent<GridGroundComponent>();
+    grid.cells = m_Grid;
+    grid.tileSize = TILE_SIZE;
+    grid.wallHeight = WALL_HEIGHT;
+
     DMesh::CPUAsset cpu;
-    cpu.flags = DMesh::FLAG_HAS_NORMALS | DMesh::FLAG_HAS_COLORS | DMesh::FLAG_FLAT_SHADED;
-    cpu.meta.name = "mine_cave_shell";
-    cpu.meta.category = "environment";
+    if (!grid.GenerateMesh(cpu, outError))
+        return false;
 
-    uint32_t seed = 9001;
-    const float half = TILE_SIZE * 0.5f;
+    m_OwnedCaveShell = std::make_unique<DMeshModel>();
+    m_OwnedCaveShell->Upload(cpu);
+    m_CaveShell = m_OwnedCaveShell.get();
 
-    glm::vec3 floorCol{ 0.14f, 0.135f, 0.155f };
-    glm::vec3 ceilCol{ 0.11f, 0.105f, 0.125f };
-    glm::vec3 wallCol{ 0.21f, 0.19f, 0.205f };
-
-    auto jitterCorner = [&](int gx, int gz, int iy) -> glm::vec3 {
-        uint32_t h = static_cast<uint32_t>(gx * 73856093u ^ gz * 19349663u ^ iy * 83492791u);
-        return {
-            (HashF(h) - 0.5f) * 0.34f,
-            0.0f,
-            (HashF(h + 17) - 0.5f) * 0.34f
-        };
-    };
-
-    for (int gz = 0; gz < m_Height; ++gz)
-    {
-        for (int gx = 0; gx < m_Width; ++gx)
-        {
-            if (IsSolidAt(gx, gz)) continue;
-            glm::vec3 c = GridToWorld(gx, gz, 0.0f);
-
-            // Subdivided low-poly floor & ceiling (2x2 quads per tile)
-            const float sub = TILE_SIZE * 0.5f;
-            for (int sz = 0; sz < 2; ++sz)
-            {
-                for (int sx = 0; sx < 2; ++sx)
-                {
-                    float x0 = c.x - half + sx * sub;
-                    float x1 = x0 + sub;
-                    float z0 = c.z - half + sz * sub;
-                    float z1 = z0 + sub;
-                    float hMid = (sx == 0 && sz == 0) ? 0.0f : (HashF(seed + sx * 13 + sz * 29) - 0.5f) * 0.04f;
-                    PushQuad(cpu, seed,
-                             { x0, 0.0f, z1 }, { x1, hMid, z1 }, { x1, 0.0f, z0 }, { x0, hMid, z0 },
-                             floorCol, 0.032f);
-                    PushQuad(cpu, seed,
-                             { x0, WALL_HEIGHT, z0 }, { x1, WALL_HEIGHT, z0 }, { x1, WALL_HEIGHT, z1 }, { x0, WALL_HEIGHT, z1 },
-                             ceilCol, 0.028f);
-                }
-            }
-
-            // Faceted wall faces against adjacent solid cells
-            auto addWall = [&](int dx, int dz) {
-                if (!IsSolidAt(gx + dx, gz + dz)) return;
-                float midY = WALL_HEIGHT * 0.52f;
-                glm::vec3 nJ = jitterCorner(gx * 2 + dx, gz * 2 + dz, 1) * 0.55f;
-
-                if (dx == -1) // West wall (+X normal)
-                {
-                    float x = c.x - half;
-                    PushQuad(cpu, seed, { x, 0, c.z - half }, { x, 0, c.z + half }, { x + nJ.x, midY, c.z + half }, { x + nJ.x, midY, c.z - half }, wallCol, 0.045f);
-                    PushQuad(cpu, seed, { x + nJ.x, midY, c.z - half }, { x + nJ.x, midY, c.z + half }, { x + 0.18f, WALL_HEIGHT, c.z + half }, { x + 0.18f, WALL_HEIGHT, c.z - half }, wallCol * 0.86f, 0.045f);
-                }
-                else if (dx == 1) // East wall (-X normal)
-                {
-                    float x = c.x + half;
-                    PushQuad(cpu, seed, { x, 0, c.z + half }, { x, 0, c.z - half }, { x + nJ.x, midY, c.z - half }, { x + nJ.x, midY, c.z + half }, wallCol, 0.045f);
-                    PushQuad(cpu, seed, { x + nJ.x, midY, c.z + half }, { x + nJ.x, midY, c.z - half }, { x - 0.18f, WALL_HEIGHT, c.z - half }, { x - 0.18f, WALL_HEIGHT, c.z + half }, wallCol * 0.86f, 0.045f);
-                }
-                else if (dz == -1) // North wall (+Z normal)
-                {
-                    float z = c.z - half;
-                    PushQuad(cpu, seed, { c.x + half, 0, z }, { c.x - half, 0, z }, { c.x - half, midY, z + nJ.z }, { c.x + half, midY, z + nJ.z }, wallCol, 0.045f);
-                    PushQuad(cpu, seed, { c.x + half, midY, z + nJ.z }, { c.x - half, midY, z + nJ.z }, { c.x - half, WALL_HEIGHT, z + 0.18f }, { c.x + half, WALL_HEIGHT, z + 0.18f }, wallCol * 0.86f, 0.045f);
-                }
-                else if (dz == 1) // South wall (-Z normal)
-                {
-                    float z = c.z + half;
-                    PushQuad(cpu, seed, { c.x - half, 0, z }, { c.x + half, 0, z }, { c.x + half, midY, z + nJ.z }, { c.x - half, midY, z + nJ.z }, wallCol, 0.045f);
-                    PushQuad(cpu, seed, { c.x - half, midY, z + nJ.z }, { c.x + half, midY, z + nJ.z }, { c.x + half, WALL_HEIGHT, z - 0.18f }, { c.x - half, WALL_HEIGHT, z - 0.18f }, wallCol * 0.86f, 0.045f);
-                }
-            };
-            addWall(-1, 0);
-            addWall(1, 0);
-            addWall(0, -1);
-            addWall(0, 1);
-        }
-    }
-
-    DMesh::SubmeshData sm;
-    sm.name = "cave_rock";
-    sm.materialName = "rock";
-    sm.indexOffset = 0;
-    sm.indexCount = static_cast<uint32_t>(cpu.indices.size());
-    cpu.submeshes.push_back(sm);
-    DMeshIO::RecomputeBounds(cpu);
-
-    m_CaveShell = std::make_unique<DMeshModel>();
-    m_CaveShell->Upload(cpu);
+    auto& render = ground.AddComponent<RenderComponent>();
+    render.DMeshPtr = m_CaveShell;
+    render.UseDMeshEmissive = false;
+    return true;
 }
 
 bool MineLevel::IsInsideGrid(int gx, int gz) const
@@ -483,7 +497,7 @@ bool MineLevel::HasLineOfSight(const glm::vec3& from, const glm::vec3& to) const
     {
         const auto* collider = object->GetComponent<MineColliderComponent>();
         if (collider && collider->blocksLineOfSight &&
-            RayIntersectsAABB(from, dir, collider->bounds, dist, hitT))
+            collider->bounds.IntersectsRay(from, dir, dist, hitT))
             return false;
     }
     return true;
@@ -498,7 +512,7 @@ bool MineLevel::RaycastOre(const glm::vec3& origin, const glm::vec3& dir, float 
         const auto* ore = m_OreObjects[i]->GetComponent<MineOreComponent>();
         if (ore->depleted) continue;
         float t = 0.0f;
-        if (RayIntersectsAABB(origin, dir, ore->collider, maxDist, t) && t < outHitDist)
+        if (ore->collider.IntersectsRay(origin, dir, maxDist, t) && t < outHitDist)
         {
             outHitDist = t;
             outOreIndex = static_cast<int>(i);
@@ -512,7 +526,7 @@ bool MineLevel::RaycastOre(const glm::vec3& origin, const glm::vec3& dir, float 
         {
             const auto* collider = object->GetComponent<MineColliderComponent>();
             if (collider && collider->blocksLineOfSight &&
-                RayIntersectsAABB(origin, dir, collider->bounds, outHitDist, wt))
+                collider->bounds.IntersectsRay(origin, dir, outHitDist, wt))
             {
                 outOreIndex = -1;
                 return false;
