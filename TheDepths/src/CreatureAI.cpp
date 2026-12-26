@@ -230,8 +230,7 @@ void CreatureAI::Update(float dt, const SceneObject& player, bool playerCrouchin
     case CreatureState::PATROL:
         if (m_Path.empty())
         {
-            glm::ivec2 pg = level.WorldToGrid(playerPos);
-            glm::vec3 nextPt = level.GetRandomPatrolPoint(pg.x, pg.y);
+            glm::vec3 nextPt = level.GetRandomPatrolPoint(playerPos);
             RepathTo(nextPt, level);
         }
         MoveAlongPath(dt, 2.55f);

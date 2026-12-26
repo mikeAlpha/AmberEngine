@@ -14,7 +14,8 @@
 class Application
 {
 public:
-    Application(int width = 1280, int height = 720, const std::string& title = "Engine Window", bool enableImGui = false);
+    Application(int width = 1280, int height = 720, const std::string& title = "Engine Window",
+                bool enableImGui = false, bool fullscreen = false);
     virtual ~Application();
 
     void Run();

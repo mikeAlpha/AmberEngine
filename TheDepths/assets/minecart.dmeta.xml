@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="minecart" mesh="minecart.dmesh" category="prop" author="blender_export_dmesh"/>
+  <Stats vertices="5568" triangles="1856" submeshes="11" sockets="0"/>
+  <Bounds min="-0.990 -0.000 -0.484" max="0.819 1.280 0.484"/>
+  <Physics solid="true" collider="aabb" tag="solid"/>
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0"/>
+  <Materials>
+    <Material name="Minecart_Wheel_Steel" color="0.135 0.145 0.152" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.49"/>
+    <Material name="Minecart_Brown_Cast_Iron" color="0.115 0.105 0.095" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.64"/>
+    <Material name="Minecart_Worn_Iron_Edges" color="0.190 0.181 0.166" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.46"/>
+    <Material name="Tool_Burnished_Steel" color="0.260 0.280 0.300" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.36"/>
+  </Materials>
+  <Sockets/>
+</DepthsAsset>

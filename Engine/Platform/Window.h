@@ -7,7 +7,7 @@ struct GLFWwindow;
 class Window
 {
 public:
-    Window(int width, int height, const std::string& title);
+    Window(int width, int height, const std::string& title, bool fullscreen = false);
     ~Window();
 
     void PollEvents();

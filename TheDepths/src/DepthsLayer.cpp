@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <unordered_set>
 
 #ifndef DEPTHS_ASSETS_DIR
 #define DEPTHS_ASSETS_DIR "TheDepths/assets"
@@ -54,6 +55,7 @@ void DepthsLayer::OnAttach()
     m_WorldShader = std::make_unique<Shader>(Shader::FromSource(BuiltinShaders::LIT_VERTEX, BuiltinShaders::LIT_FRAGMENT, "Lit"));
     m_LineShader = std::make_unique<Shader>(Shader::FromSource(BuiltinShaders::UNLIT_VERTEX, BuiltinShaders::UNLIT_FRAGMENT, "Unlit"));
 
+#if defined(AMBER_DEBUG_TOOLS)
     // Dynamic line VAO for debug bounds, sockets, and crosshair helpers
     glGenVertexArrays(1, &m_LineVAO);
     glGenBuffers(1, &m_LineVBO);
@@ -63,6 +65,7 @@ void DepthsLayer::OnAttach()
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
     glBindVertexArray(0);
+#endif
 
     // Simple cube geometry for spark particles
     const float s = 0.045f;
@@ -138,34 +141,26 @@ void DepthsLayer::OnAttach()
         }
         std::cout << "[THE DEPTHS] Loaded scene " << scenePath.string() << "\n";
     }
-    else if (!m_Level.Build(m_AssetsDir, &err))
-    {
-        m_LoadFailed = true;
-        m_LoadError = err;
-        std::cerr << "[THE DEPTHS] " << err << "\n";
-        return;
-    }
     else
     {
-        std::error_code directoryError;
-        std::filesystem::create_directories(scenePath.parent_path(), directoryError);
-        if (directoryError)
-        {
-            std::cerr << "[THE DEPTHS] Could not create scene directory '" << scenePath.parent_path().string()
-                      << "': " << directoryError.message() << "\n";
-        }
-        else if (!m_Level.SaveScene(scenePath.string(), &err))
-        {
-            std::cerr << "[THE DEPTHS] Could not save initial .dscene '" << scenePath.string()
-                      << "': " << err << "\n";
-        }
-        else
-        {
-            std::cout << "[THE DEPTHS] Created scene " << scenePath.string() << "\n";
-        }
+        m_LoadFailed = true;
+        m_LoadError = "No scene file found beside the asset directory: " + scenePath.string();
+        std::cerr << "[THE DEPTHS] " << m_LoadError << "\n";
+        return;
     }
 
-    m_InspectorModels = m_Level.GetAllLoadedModels();
+#if defined(AMBER_DEBUG_TOOLS)
+    std::unordered_set<DMeshModel*> inspectorModels;
+    for (const auto& object : m_Level.GetScene().GetObjects())
+    {
+        const auto* render = object->GetComponent<RenderComponent>();
+        if (!render || !render->DMeshPtr || !inspectorModels.insert(render->DMeshPtr).second)
+            continue;
+        const std::string label = render->AssetPath.empty()
+            ? object->Name : std::filesystem::path(render->AssetPath).stem().string();
+        m_InspectorModels.emplace_back(label, render->DMeshPtr);
+    }
+#endif
     Scene& scene = m_Level.GetScene();
     m_PlayerObject = scene.FindObject("player");
     if (!m_PlayerObject)
@@ -176,16 +171,21 @@ void DepthsLayer::OnAttach()
 
     m_CreatureObject = scene.FindObject("creature");
     if (!m_CreatureObject)
-        m_CreatureObject = &scene.CreateObject("creature");
+    {
+        m_LoadFailed = true;
+        m_LoadError = "The loaded scene is missing the creature object.";
+        return;
+    }
     m_Creature = m_CreatureObject->GetComponent<CreatureAI>();
     if (!m_Creature)
         m_Creature = &m_CreatureObject->AddComponent<CreatureAI>();
     auto* creatureRender = m_CreatureObject->GetComponent<RenderComponent>();
-    if (!creatureRender)
-        creatureRender = &m_CreatureObject->AddComponent<RenderComponent>();
-    creatureRender->DMeshPtr = m_Level.GetModel("creature");
-    if (creatureRender->DMeshPtr)
-        creatureRender->AssetPath = std::filesystem::path(creatureRender->DMeshPtr->GetSourcePath()).filename().string();
+    if (!creatureRender || !creatureRender->DMeshPtr)
+    {
+        m_LoadFailed = true;
+        m_LoadError = "The scene creature object requires a loaded Render mesh.";
+        return;
+    }
 
     m_ElevatorCageObject = scene.FindObject("elevator-cage");
     m_ElevatorDoorObject = scene.FindObject("elevator-door");
@@ -204,8 +204,10 @@ void DepthsLayer::OnAttach()
 
 void DepthsLayer::OnDetach()
 {
+#if defined(AMBER_DEBUG_TOOLS)
     if (m_LineVBO) glDeleteBuffers(1, &m_LineVBO);
     if (m_LineVAO) glDeleteVertexArrays(1, &m_LineVAO);
+#endif
     if (m_ParticleVBO) glDeleteBuffers(1, &m_ParticleVBO);
     if (m_ParticleVAO) glDeleteVertexArrays(1, &m_ParticleVAO);
 }
@@ -216,6 +218,7 @@ void DepthsLayer::RestartGame()
     GetPlayerTransform().Position = m_Level.GetPlayerSpawn();
     GetPlayer().yaw = 90.0f; // Face south (+Z) into the mine haulage gallery
     GetPlayer().pitch = -2.0f;
+    GetPlayer().verticalVelocity = 0.0f;
     GetPlayer().currentEyeHeight = GetPlayer().eyeHeight;
     GetPlayer().stamina = 1.0f;
     GetPlayer().isCrouching = false;
@@ -332,7 +335,7 @@ void DepthsLayer::OnUpdate(float dt)
         return;
     }
 
-    // Toggle F2 Asset Pipeline Inspector Mode anytime
+#if defined(AMBER_DEBUG_TOOLS)
     if (Input::IsKeyJustPressed(GLFW_KEY_F2))
     {
         m_InspectorMode = !m_InspectorMode;
@@ -348,6 +351,7 @@ void DepthsLayer::OnUpdate(float dt)
         RenderInspector();
         return;
     }
+#endif
 
     // Audio mute toggle
     if (Input::IsKeyJustPressed(GLFW_KEY_M))
@@ -498,10 +502,46 @@ void DepthsLayer::UpdatePlayer(float dt)
     float targetEye = player.isCrouching ? 1.08f : 1.68f;
     player.currentEyeHeight += (targetEye - player.currentEyeHeight) * std::min(1.0f, dt * 10.0f);
 
+    constexpr float stepHeight = 0.4f;
     float speed = player.isCrouching ? 2.35f : (player.isSprinting ? 6.2f : 3.95f);
     glm::vec3 desired = playerPos + moveDir * (speed * dt);
+    if (player.verticalVelocity <= 0.0f)
+    {
+        float currentGround = 0.0f;
+        if (m_Level.GetGroundHeight(playerPos.x, playerPos.z,
+                                    playerPos.y + 0.05f, currentGround) &&
+            playerPos.y >= currentGround - stepHeight &&
+            playerPos.y <= currentGround + 0.05f)
+        {
+            float destinationGround = 0.0f;
+            if (m_Level.GetGroundHeight(desired.x, desired.z,
+                                        currentGround + stepHeight, destinationGround) &&
+                destinationGround > currentGround &&
+                destinationGround <= currentGround + stepHeight)
+                desired.y = destinationGround;
+        }
+    }
+
     bool doorClosed = (m_Elevator->phase != ElevatorPhase::OPEN);
-    playerPos = m_Level.ResolveCircleCollision(playerPos, desired, 0.45f, doorClosed);
+    playerPos = m_Level.ResolveCircleCollision(
+        playerPos, desired, 0.45f, player.currentEyeHeight, doorClosed);
+
+    constexpr float gravity = 24.0f;
+    player.verticalVelocity -= gravity * dt;
+    const float previousY = playerPos.y;
+    const float nextY = previousY + player.verticalVelocity * dt;
+    float groundHeight = 0.0f;
+    if (m_Level.GetGroundHeight(playerPos.x, playerPos.z,
+                                previousY + stepHeight, groundHeight) &&
+        nextY <= groundHeight && previousY >= groundHeight - stepHeight)
+    {
+        playerPos.y = groundHeight;
+        player.verticalVelocity = 0.0f;
+    }
+    else
+    {
+        playerPos.y = nextY;
+    }
 
     if (moving)
     {
@@ -679,6 +719,7 @@ void DepthsLayer::UpdateParticles(float dt)
         scene.DestroyObject(object);
 }
 
+#if defined(AMBER_DEBUG_TOOLS)
 void DepthsLayer::UpdateInspector(float dt)
 {
     if (m_InspectorAutoSpin && !Input::IsMouseButtonPressed(GLFW_MOUSE_BUTTON_LEFT))
@@ -698,6 +739,7 @@ void DepthsLayer::UpdateInspector(float dt)
     if (Input::IsKeyJustPressed(GLFW_KEY_LEFT) && !m_InspectorModels.empty())
         m_InspectorIndex = (m_InspectorIndex - 1 + static_cast<int>(m_InspectorModels.size())) % static_cast<int>(m_InspectorModels.size());
 }
+#endif
 
 void DepthsLayer::UploadPointLights(float timeSec)
 {
@@ -919,6 +961,7 @@ void DepthsLayer::RenderWorld()
     }
 }
 
+#if defined(AMBER_DEBUG_TOOLS)
 void DepthsLayer::PushAABBWire(std::vector<glm::vec3>& lines, const glm::vec3& mn, const glm::vec3& mx) const
 {
     glm::vec3 c[8] = {
@@ -1017,6 +1060,7 @@ void DepthsLayer::RenderInspector()
         glEnable(GL_DEPTH_TEST);
     }
 }
+#endif
 
 void DepthsLayer::OnImGuiRender()
 {
@@ -1030,11 +1074,12 @@ void DepthsLayer::OnImGuiRender()
         ImGui::Begin("Asset Error", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse);
         ImGui::TextColored({ 1, 0.3f, 0.3f, 1 }, "Failed to load THE DEPTHS .dmesh assets:");
         ImGui::TextWrapped("%s", m_LoadError.c_str());
-        ImGui::Text("Run: build.cmd to export the scene's assets and .dscene");
+        ImGui::TextWrapped("Ensure the game package contains a valid scene and its .dmesh assets.");
         ImGui::End();
         return;
     }
 
+#if defined(AMBER_DEBUG_TOOLS)
     if (m_InspectorMode)
     {
         ImGui::SetNextWindowPos({ 16, 16 }, ImGuiCond_Always);
@@ -1101,6 +1146,7 @@ void DepthsLayer::OnImGuiRender()
         ImGui::End();
         return;
     }
+#endif
 
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
 
@@ -1137,12 +1183,14 @@ void DepthsLayer::OnImGuiRender()
         ImGui::Spacing();
         if (ImGui::Button("ENTER THE MINE  [SPACE]", { 240, 42 }))
             RestartGame();
+#if defined(AMBER_DEBUG_TOOLS)
         ImGui::SameLine();
         if (ImGui::Button("INSPECT .DMESH  [F2]", { 200, 42 }))
         {
             m_InspectorMode = true;
             Window::ToggleCursor(true);
         }
+#endif
         ImGui::Spacing();
         ImGui::TextDisabled("WASD Move | Shift Sprint | C Crouch | F Headlamp | LMB Mine | E Elevator | M Mute");
         ImGui::End();
@@ -1160,7 +1208,9 @@ void DepthsLayer::OnImGuiRender()
             Window::ResetMouseTracking();
         }
         if (ImGui::Button("Restart", { 180, 32 })) RestartGame();
+#if defined(AMBER_DEBUG_TOOLS)
         if (ImGui::Button(".dmesh Inspector [F2]", { 180, 32 })) m_InspectorMode = true;
+#endif
         if (ImGui::Button("Quit", { 180, 32 }) && m_App) m_App->Stop();
         ImGui::End();
         return;
@@ -1256,7 +1306,11 @@ void DepthsLayer::OnImGuiRender()
     ImGui::ProgressBar(GetPlayer().stamina, { 190, 10 },
                        GetPlayer().isSprinting ? "SPRINT" : (GetPlayer().isCrouching ? "STEALTH" : "STAMINA"));
     ImGui::PopStyleColor();
+#if defined(AMBER_DEBUG_TOOLS)
     ImGui::TextDisabled("LAMP: %s [F]  |  INSPECTOR [F2]", GetPlayer().flashlightOn ? "ON" : "OFF");
+#else
+    ImGui::TextDisabled("LAMP: %s [F]", GetPlayer().flashlightOn ? "ON" : "OFF");
+#endif
     ImGui::End();
 
     // Bottom-right threat pulse indicator (sound-focused, no exact coordinates!)

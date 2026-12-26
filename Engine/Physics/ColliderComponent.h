@@ -6,6 +6,13 @@
 #include <glm/glm.hpp>
 #include <algorithm>
 #include <cmath>
+#include <string>
+
+enum class ColliderShape
+{
+    AABB,
+    MeshFootprint
+};
 
 struct AABB
 {
@@ -63,6 +70,7 @@ class ColliderComponent : public Component
 {
 public:
     AABB bounds;
+    ColliderShape shape = ColliderShape::AABB;
     bool blocksPlayer = true;
     bool blocksLineOfSight = false;
 
@@ -72,6 +80,7 @@ public:
     {
         node.SetAttribute("min", ComponentXml::FormatVec3(bounds.min));
         node.SetAttribute("max", ComponentXml::FormatVec3(bounds.max));
+        node.SetAttribute("shape", shape == ColliderShape::MeshFootprint ? "meshFootprint" : "aabb");
         node.SetAttribute("blocksPlayer", blocksPlayer ? "true" : "false");
         node.SetAttribute("blocksLineOfSight", blocksLineOfSight ? "true" : "false");
         return true;
@@ -79,6 +88,17 @@ public:
 
     bool Deserialize(const XmlNode& node, std::string* outError) override
     {
+        const std::string shapeName = node.GetAttribute("shape", "aabb");
+        if (shapeName == "aabb")
+            shape = ColliderShape::AABB;
+        else if (shapeName == "meshFootprint")
+            shape = ColliderShape::MeshFootprint;
+        else
+        {
+            if (outError) *outError = "Unknown collider shape '" + shapeName + "'.";
+            return false;
+        }
+
         return ComponentXml::ParseVec3(node, "min", bounds.min, outError) &&
                ComponentXml::ParseVec3(node, "max", bounds.max, outError) &&
                ComponentXml::ParseBool(node, "blocksPlayer", blocksPlayer, outError) &&

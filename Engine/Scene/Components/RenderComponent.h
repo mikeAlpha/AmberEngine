@@ -30,6 +30,15 @@ public:
         return true;
     }
 
+    void GetEditorProperties(std::vector<ComponentEditorProperty>& properties) override
+    {
+        properties.push_back({ "Render in scene", ComponentEditorPropertyType::Boolean,
+                               &RenderInScene });
+        properties.push_back({ "Use mesh emissive", ComponentEditorPropertyType::Boolean,
+                               &UseDMeshEmissive });
+        properties.push_back({ "Diffuse", ComponentEditorPropertyType::Color3, &Diffuse });
+    }
+
     bool Deserialize(const XmlNode& node, std::string* outError) override
     {
         AssetPath = node.GetAttribute("asset");

@@ -1,0 +1,28 @@
+#pragma once
+
+#include "Core/Layer.h"
+#include "Scene/Scene.h"
+
+#include <filesystem>
+#include <memory>
+
+class Application;
+class Shader;
+
+class @AMBER_PROJECT@Layer : public Layer
+{
+public:
+    @AMBER_PROJECT@Layer(Application* app, std::filesystem::path dataRoot);
+    ~@AMBER_PROJECT@Layer() override;
+
+    void OnAttach() override;
+    void OnUpdate(float dt) override;
+    bool IsReady() const { return m_Ready; }
+
+private:
+    Application* m_App;
+    std::filesystem::path m_DataRoot;
+    Scene m_Scene;
+    std::unique_ptr<Shader> m_Shader;
+    bool m_Ready = false;
+};

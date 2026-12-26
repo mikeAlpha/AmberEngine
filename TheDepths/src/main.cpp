@@ -11,7 +11,13 @@ class DepthsApp : public Application
 {
 public:
     explicit DepthsApp(const std::string& assetsDir)
-        : Application(1280, 720, "THE DEPTHS", true)
+        : Application(1280, 720, "THE DEPTHS", true,
+#if defined(AMBER_RELEASE_GAME)
+                      true
+#else
+                      false
+#endif
+          )
     {
         PushLayer(std::make_unique<DepthsLayer>(this, assetsDir));
     }

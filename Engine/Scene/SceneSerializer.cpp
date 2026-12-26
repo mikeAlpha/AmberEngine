@@ -3,10 +3,12 @@
 #include "Assets/XmlParser.h"
 #include "Physics/ColliderComponent.h"
 #include "Scene/Components/GridGroundComponent.h"
+#include "Scene/Components/NavigationComponent.h"
 #include "Scene/Components/RenderComponent.h"
 #include "Scene/Components/TransformComponent.h"
 #include "Scene/Scene.h"
 
+#include <algorithm>
 #include <unordered_map>
 
 namespace
@@ -34,6 +36,9 @@ namespace
             SceneSerializer::RegisterComponentType("GridGround", [] {
                 return std::make_unique<GridGroundComponent>();
             });
+            SceneSerializer::RegisterComponentType("Navigation", [] {
+                return std::make_unique<NavigationComponent>();
+            });
             return true;
         }();
         (void)registered;
@@ -51,6 +56,34 @@ void SceneSerializer::RegisterComponentType(const std::string& type, ComponentFa
     if (type.empty() || !factory)
         return;
     Factories()[type] = std::move(factory);
+}
+
+std::vector<std::string> SceneSerializer::GetRegisteredComponentTypes()
+{
+    RegisterBuiltins();
+    std::vector<std::string> types;
+    types.reserve(Factories().size());
+    for (const auto& entry : Factories())
+        types.push_back(entry.first);
+    std::sort(types.begin(), types.end());
+    return types;
+}
+
+std::unique_ptr<Component> SceneSerializer::CreateComponent(const std::string& type,
+                                                            std::string* outError)
+{
+    RegisterBuiltins();
+    const auto factory = Factories().find(type);
+    if (factory == Factories().end())
+    {
+        if (outError) *outError = "Unknown component type '" + type + "'.";
+        return nullptr;
+    }
+
+    std::unique_ptr<Component> component = factory->second();
+    if (!component && outError)
+        *outError = "Could not create component type '" + type + "'.";
+    return component;
 }
 
 bool SceneSerializer::Save(const Scene& scene, const std::string& path, std::string* outError)
@@ -127,6 +160,36 @@ bool SceneSerializer::Load(Scene& scene, const std::string& path, std::string* o
                 return false;
             }
 
+            std::unique_ptr<Component> instance;
+            if (type != "Transform")
+            {
+                instance = factory->second();
+                if (!instance)
+                {
+                    if (outError) *outError = "Could not create component type '" + type + "'.";
+                    return false;
+                }
+            }
+
+            if (type != "Transform")
+            {
+                for (const auto& existing : object.GetComponents())
+                {
+                    const char* existingType = existing->SerializationType();
+                    if (existingType && type == existingType)
+                    {
+                        if (outError) *outError = "An object cannot contain multiple '" + type + "' components.";
+                        return false;
+                    }
+                }
+                if (dynamic_cast<ColliderComponent*>(instance.get()) &&
+                    object.GetComponent<ColliderComponent>())
+                {
+                    if (outError) *outError = "An object cannot contain multiple Collider components.";
+                    return false;
+                }
+            }
+
             Component* component = nullptr;
             if (type == "Transform")
             {
@@ -140,12 +203,6 @@ bool SceneSerializer::Load(Scene& scene, const std::string& path, std::string* o
             }
             else
             {
-                auto instance = factory->second();
-                if (!instance)
-                {
-                    if (outError) *outError = "Could not create component type '" + type + "'.";
-                    return false;
-                }
                 component = &object.AddComponentInstance(std::move(instance));
             }
 

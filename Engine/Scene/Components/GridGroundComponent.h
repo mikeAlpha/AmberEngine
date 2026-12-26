@@ -6,6 +6,7 @@
 
 #include <glm/glm.hpp>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,18 @@ public:
     const char* SerializationType() const override { return "GridGround"; }
     bool Serialize(XmlNode& node) const override;
     bool Deserialize(const XmlNode& node, std::string* outError) override;
+    void GetEditorProperties(std::vector<ComponentEditorProperty>& properties) override
+    {
+        properties.push_back({ "Tile size", ComponentEditorPropertyType::Float,
+                               &tileSize, 0.05f, 0.01f, 1000.0f, true });
+        properties.push_back({ "Wall height", ComponentEditorPropertyType::Float,
+                               &wallHeight, 0.05f, 0.01f, 1000.0f, true });
+        properties.push_back({ "Seed", ComponentEditorPropertyType::UnsignedInteger, &seed });
+        properties.push_back({ "Floor", ComponentEditorPropertyType::Color3, &floorColor });
+        properties.push_back({ "Ceiling", ComponentEditorPropertyType::Color3, &ceilingColor });
+        properties.push_back({ "Walls", ComponentEditorPropertyType::Color3, &wallColor });
+    }
 
-    bool GenerateMesh(DMesh::CPUAsset& outAsset, std::string* outError = nullptr) const;
+    bool GenerateMesh(DMesh::CPUAsset& outAsset, std::string* outError = nullptr,
+                      const std::function<bool()>& cancelled = {}) const;
 };

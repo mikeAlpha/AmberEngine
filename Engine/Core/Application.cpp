@@ -9,11 +9,12 @@
 float Time::DeltaTime = 1.0f / 60.0f;
 float Time::ElapsedTime = 0.0f;
 
-Application::Application(int width, int height, const std::string& title, bool enableImGui)
+Application::Application(int width, int height, const std::string& title,
+                         bool enableImGui, bool fullscreen)
     : m_ImGuiEnabled(enableImGui)
 {
     std::cout << "[Application] Created\n";
-    m_Window = std::make_unique<Window>(width, height, title);
+    m_Window = std::make_unique<Window>(width, height, title, fullscreen);
     Renderer::Init();
 
     if (m_ImGuiEnabled && m_Window->GetNativeWindow())

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="scene_test" mesh="scene_test.dmesh" category="prop" author="blender_export_dmesh"/>
+  <Stats vertices="133170" triangles="44390" submeshes="98" sockets="43"/>
+  <Bounds min="-13.743 -1.291 -9.479" max="17.538 3.683 17.788"/>
+  <Physics solid="true" collider="aabb" tag="solid"/>
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0"/>
+  <Materials>
+    <Material name="FF_cave_rock" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.001" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.001" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.001" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.001" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.002" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.002" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.003" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.003" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.004" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.004" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_wood_honey" color="0.694 0.352 0.105" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_wood_dark.001" color="0.254 0.102 0.036" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.007" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.007" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.008" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.008" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.009" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.009" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.010" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.010" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.011" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.012" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.011" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.012" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.013" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.014" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.013" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.014" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_wood_dark.002" color="0.254 0.102 0.036" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_wood_honey.001" color="0.694 0.352 0.105" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_brass.001" color="0.768 0.462 0.068" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.40"/>
+    <Material name="FF_iron_dark" color="0.044 0.056 0.072" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.52"/>
+    <Material name="FF_cave_rock.015" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.015" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.016" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.016" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.016" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.017" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.016" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.017" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.017" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.017" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.018" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.018" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.018" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.018" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.019" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.019" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.019" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.019" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.020" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.020" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.020" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.020" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.021" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.021" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.021" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.021" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.022" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.022" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.022" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.023" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.022" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.023" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.024" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.023" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.023" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.024" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.025" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.024" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.024" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.025" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.026" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.025" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.025" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.026" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.027" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.026" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.026" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.027" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.028" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.029" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.028" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.029" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock.029" color="0.270 0.227 0.171" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_stone_beige.030" color="0.578 0.429 0.238" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_cave_rock_dark.029" color="0.133 0.109 0.087" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_mine_dirt.030" color="0.397 0.223 0.102" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_wood_dark.004" color="0.254 0.102 0.036" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_wood_honey.003" color="0.694 0.352 0.105" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_brass.003" color="0.768 0.462 0.068" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.40"/>
+    <Material name="FF_iron_dark.002" color="0.044 0.056 0.072" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.52"/>
+    <Material name="FF_wood_dark.005" color="0.254 0.102 0.036" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_wood_honey.004" color="0.694 0.352 0.105" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.82"/>
+    <Material name="FF_brass.004" color="0.768 0.462 0.068" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.40"/>
+    <Material name="FF_iron_dark.003" color="0.044 0.056 0.072" emissive="1.000 1.000 1.000" emissiveStrength="0.00" roughness="0.52"/>
+  </Materials>
+  <Sockets>
+    <Socket name="FFM_MOD_tunnel_t" tag="generic" pos="0.000 0.000 -0.000" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_1" tag="generic" pos="0.000 0.000 2.000" rot="0.000 -3.142 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_3" tag="generic" pos="-2.000 0.000 -0.000" rot="0.000 1.571 -0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_2" tag="generic" pos="2.000 0.000 -0.000" rot="0.000 -1.571 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_2.001" tag="generic" pos="0.000 1.000 -4.000" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_1.001" tag="generic" pos="0.000 0.000 4.000" rot="0.000 -3.142 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_ramp" tag="generic" pos="0.000 0.000 -0.000" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_floor" tag="generic" pos="-5.235 0.000 -0.000" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_straight" tag="generic" pos="0.000 0.000 -5.650" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_1.002" tag="generic" pos="0.000 0.000 -3.650" rot="0.000 -3.142 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_2.002" tag="generic" pos="0.000 -0.000 -7.650" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_floor.001" tag="generic" pos="-8.804 0.000 -0.000" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_wall" tag="generic" pos="-3.967 0.000 -0.000" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_wall_opening" tag="generic" pos="-7.772 0.000 7.245" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_1.003" tag="generic" pos="-7.772 -0.000 5.245" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_straight.001" tag="generic" pos="-8.628 -0.000 -1.624" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_2.003" tag="generic" pos="-8.628 -0.000 -3.624" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_1.004" tag="generic" pos="-8.628 0.000 0.376" rot="0.000 -3.142 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_1.005" tag="generic" pos="0.000 0.000 -5.479" rot="0.000 -3.142 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_end" tag="generic" pos="0.000 0.000 -7.479" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_wall.001" tag="generic" pos="0.000 0.000 -3.154" rot="-0.000 1.571 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_STR_wall_lining" tag="generic" pos="0.000 0.000 -3.409" rot="-0.000 -1.589 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_straight.002" tag="generic" pos="-8.628 -1.032 10.026" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_end.001" tag="generic" pos="0.000 -1.051 15.788" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_straight.003" tag="generic" pos="-12.511 -0.000 -1.624" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_straight.004" tag="generic" pos="-16.290 -0.000 -1.624" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_straight.005" tag="generic" pos="-12.601 -1.032 10.026" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_straight.006" tag="generic" pos="3.126 -0.000 -1.823" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_corner_outer" tag="generic" pos="-11.567 0.000 11.817" rot="-0.000 -3.136 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_wall.002" tag="generic" pos="11.527 0.000 -0.017" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_floor.002" tag="generic" pos="11.277 0.000 4.381" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_floor.003" tag="generic" pos="11.277 0.000 8.385" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_floor.004" tag="generic" pos="15.272 0.000 8.385" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_floor.005" tag="generic" pos="15.272 0.000 4.381" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_cavern_wall.003" tag="generic" pos="15.466 0.000 -0.017" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_corner" tag="generic" pos="8.880 0.000 7.588" rot="-0.000 1.502 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_1.006" tag="generic" pos="10.875 0.000 7.725" rot="0.000 -1.639 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_2.004" tag="generic" pos="9.016 0.000 5.593" rot="0.000 -0.068 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_tunnel_chasm" tag="generic" pos="21.943 0.000 -0.000" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="CONN_tunnel_1.007" tag="generic" pos="21.943 0.000 2.000" rot="0.000 -3.142 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_MOD_ceiling_slab" tag="generic" pos="8.847 0.000 -0.000" rot="-0.000 0.000 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_STR_wall_lining.001" tag="generic" pos="9.583 0.000 3.948" rot="-0.000 1.571 0.000" scale="1.000 1.000 1.000"/>
+    <Socket name="FFM_STR_wall_lining.002" tag="generic" pos="7.463 0.000 6.172" rot="-0.000 -3.126 0.000" scale="0.677 1.000 1.000"/>
+  </Sockets>
+</DepthsAsset>

@@ -1,0 +1,50 @@
+#include "Core/Application.h"
+#include "@AMBER_PROJECT@Layer.h"
+
+#include <filesystem>
+#include <memory>
+#include <utility>
+
+class @AMBER_PROJECT@App : public Application
+{
+public:
+    explicit @AMBER_PROJECT@App(const std::filesystem::path& dataRoot)
+        : Application(1280, 720, "@AMBER_PROJECT@", false,
+#if defined(AMBER_RELEASE_GAME)
+                      true
+#else
+                      false
+#endif
+          )
+    {
+        auto layer = std::make_unique<@AMBER_PROJECT@Layer>(this, dataRoot);
+        auto* layerPtr = layer.get();
+        PushLayer(std::move(layer));
+        m_Ready = layerPtr->IsReady();
+    }
+
+    bool IsReady() const { return m_Ready; }
+
+private:
+    bool m_Ready = false;
+};
+
+int main(int argc, char** argv)
+{
+    if (argc < 1 || !argv[0])
+        return 1;
+#if defined(AMBER_RELEASE_GAME)
+    const std::filesystem::path dataRoot = std::filesystem::absolute(argv[0]).parent_path() / "Engine";
+#else
+    const std::filesystem::path packaged = std::filesystem::absolute(argv[0]).parent_path() / "Engine";
+    const std::filesystem::path dataRoot =
+        std::filesystem::is_directory(packaged / "assets") &&
+        std::filesystem::is_directory(packaged / "scenes")
+            ? packaged : std::filesystem::path(AMBER_PROJECT_SOURCE_DIR);
+#endif
+    @AMBER_PROJECT@App app(dataRoot);
+    if (!app.IsReady())
+        return 1;
+    app.Run();
+    return 0;
+}

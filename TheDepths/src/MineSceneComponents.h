@@ -26,6 +26,13 @@ public:
         return true;
     }
 
+    void GetEditorProperties(std::vector<ComponentEditorProperty>& properties) override
+    {
+        properties.push_back({ "Only while elevator door is closed",
+                               ComponentEditorPropertyType::Boolean,
+                               &onlyWhenElevatorDoorClosed });
+    }
+
     bool Deserialize(const XmlNode& node, std::string* outError) override
     {
         return ColliderComponent::Deserialize(node, outError) &&
@@ -48,6 +55,20 @@ public:
     AABB collider;
 
     const char* SerializationType() const override { return "MineOre"; }
+
+    void GetEditorProperties(std::vector<ComponentEditorProperty>& properties) override
+    {
+        properties.push_back({ "ID", ComponentEditorPropertyType::Integer, &id });
+        properties.push_back({ "Crystal", ComponentEditorPropertyType::Boolean, &isCrystal });
+        properties.push_back({ "Hits remaining", ComponentEditorPropertyType::Integer,
+                               &hitsRemaining });
+        properties.push_back({ "Max hits", ComponentEditorPropertyType::Integer, &maxHits });
+        properties.push_back({ "Ore value", ComponentEditorPropertyType::Integer, &oreValue });
+        properties.push_back({ "Noise radius", ComponentEditorPropertyType::Float,
+                               &noiseRadius, 0.1f, 0.0f, 1000.0f, true });
+        properties.push_back({ "Collider min", ComponentEditorPropertyType::Vector3, &collider.min });
+        properties.push_back({ "Collider max", ComponentEditorPropertyType::Vector3, &collider.max });
+    }
 
     bool Serialize(XmlNode& node) const override
     {
@@ -92,6 +113,17 @@ public:
 
     const char* SerializationType() const override { return "MineLight"; }
 
+    void GetEditorProperties(std::vector<ComponentEditorProperty>& properties) override
+    {
+        properties.push_back({ "Color", ComponentEditorPropertyType::Color3, &color });
+        properties.push_back({ "Radius", ComponentEditorPropertyType::Float,
+                               &radius, 0.1f, 0.0f, 1000.0f, true });
+        properties.push_back({ "Intensity", ComponentEditorPropertyType::Float,
+                               &baseIntensity, 0.01f, 0.0f, 100.0f, true });
+        properties.push_back({ "Flickers", ComponentEditorPropertyType::Boolean, &flickers });
+        properties.push_back({ "Phase", ComponentEditorPropertyType::Float, &phase, 0.01f });
+    }
+
     bool Serialize(XmlNode& node) const override
     {
         node.SetAttribute("color", ComponentXml::FormatVec3(color));
@@ -117,6 +149,7 @@ class MinePlayerComponent : public Component
 public:
     float yaw = -90.0f;
     float pitch = 0.0f;
+    float verticalVelocity = 0.0f;
     float eyeHeight = 1.68f;
     float currentEyeHeight = 1.68f;
     float headBobPhase = 0.0f;

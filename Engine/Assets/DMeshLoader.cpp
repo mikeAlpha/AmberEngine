@@ -11,6 +11,190 @@
 
 namespace
 {
+    struct ColliderPiece
+    {
+        std::vector<glm::vec2> points;
+        float minY = 0.0f;
+        float maxY = 0.0f;
+        float area = 0.0f;
+        bool blocksPlayer = true;
+    };
+
+    float Cross2D(const glm::vec2& origin, const glm::vec2& a, const glm::vec2& b)
+    {
+        const glm::vec2 edgeA = a - origin;
+        const glm::vec2 edgeB = b - origin;
+        return edgeA.x * edgeB.y - edgeA.y * edgeB.x;
+    }
+
+    std::vector<glm::vec2> BuildConvexHull(std::vector<glm::vec2> points)
+    {
+        std::sort(points.begin(), points.end(), [](const glm::vec2& a, const glm::vec2& b) {
+            return a.x < b.x || (a.x == b.x && a.y < b.y);
+        });
+        points.erase(std::unique(points.begin(), points.end(), [](const glm::vec2& a, const glm::vec2& b) {
+            return a.x == b.x && a.y == b.y;
+        }), points.end());
+        if (points.size() < 3)
+            return {};
+
+        std::vector<glm::vec2> hull;
+        hull.reserve(points.size() * 2);
+        for (const auto& point : points)
+        {
+            while (hull.size() >= 2 &&
+                   Cross2D(hull[hull.size() - 2], hull.back(), point) <= 1e-6f)
+                hull.pop_back();
+            hull.push_back(point);
+        }
+
+        const size_t lowerSize = hull.size();
+        for (auto it = points.rbegin() + 1; it != points.rend(); ++it)
+        {
+            while (hull.size() > lowerSize &&
+                   Cross2D(hull[hull.size() - 2], hull.back(), *it) <= 1e-6f)
+                hull.pop_back();
+            hull.push_back(*it);
+        }
+        hull.pop_back();
+        return hull.size() >= 3 ? hull : std::vector<glm::vec2>{};
+    }
+
+    float PolygonArea(const std::vector<glm::vec2>& points)
+    {
+        float twiceArea = 0.0f;
+        for (size_t i = 0; i < points.size(); ++i)
+        {
+            const glm::vec2& a = points[i];
+            const glm::vec2& b = points[(i + 1) % points.size()];
+            twiceArea += a.x * b.y - a.y * b.x;
+        }
+        return std::fabs(twiceArea) * 0.5f;
+    }
+
+    bool SamePoint(const glm::vec2& a, const glm::vec2& b)
+    {
+        const glm::vec2 delta = a - b;
+        return glm::dot(delta, delta) <= 1e-10f;
+    }
+
+    bool ShareEdge(const ColliderPiece& a, const ColliderPiece& b)
+    {
+        int sharedPoints = 0;
+        for (const glm::vec2& pointA : a.points)
+        {
+            for (const glm::vec2& pointB : b.points)
+            {
+                if (SamePoint(pointA, pointB))
+                {
+                    if (++sharedPoints >= 2)
+                        return true;
+                    break;
+                }
+            }
+        }
+        return false;
+    }
+
+    bool TryMerge(ColliderPiece& a, const ColliderPiece& b)
+    {
+        constexpr float verticalTolerance = 1e-4f;
+        constexpr size_t maxHullPoints = 12;
+        if (a.maxY < b.minY - verticalTolerance ||
+            b.maxY < a.minY - verticalTolerance ||
+            a.blocksPlayer != b.blocksPlayer ||
+            !ShareEdge(a, b))
+            return false;
+
+        std::vector<glm::vec2> points = a.points;
+        points.insert(points.end(), b.points.begin(), b.points.end());
+        std::vector<glm::vec2> hull = BuildConvexHull(std::move(points));
+        if (hull.size() < 3 || hull.size() > maxHullPoints)
+            return false;
+
+        const float hullArea = PolygonArea(hull);
+        const float combinedArea = a.area + b.area;
+        const float areaTolerance = std::max(1e-5f, combinedArea * 1e-4f);
+        if (std::fabs(hullArea - combinedArea) > areaTolerance)
+            return false;
+
+        a.points = std::move(hull);
+        a.area = hullArea;
+        a.minY = std::min(a.minY, b.minY);
+        a.maxY = std::max(a.maxY, b.maxY);
+        return true;
+    }
+
+    std::vector<DMeshColliderPiece> BuildColliderPiecesImpl(
+        const DMesh::CPUAsset& asset, const std::function<bool()>& cancelled)
+    {
+        std::vector<ColliderPiece> pieces;
+        pieces.reserve(asset.indices.size() / 3);
+        for (size_t i = 0; i + 2 < asset.indices.size(); i += 3)
+        {
+            if ((i % 768 == 0) && cancelled && cancelled())
+                return {};
+            const uint32_t ia = asset.indices[i];
+            const uint32_t ib = asset.indices[i + 1];
+            const uint32_t ic = asset.indices[i + 2];
+            if (ia >= asset.vertices.size() || ib >= asset.vertices.size() ||
+                ic >= asset.vertices.size())
+                continue;
+
+            const auto& va = asset.vertices[ia];
+            const auto& vb = asset.vertices[ib];
+            const auto& vc = asset.vertices[ic];
+            const glm::vec3 normal = glm::cross(
+                glm::vec3(vb.px - va.px, vb.py - va.py, vb.pz - va.pz),
+                glm::vec3(vc.px - va.px, vc.py - va.py, vc.pz - va.pz));
+            const float normalLength = glm::length(normal);
+            if (!std::isfinite(normalLength) || normalLength <= 1e-8f)
+                continue;
+
+            ColliderPiece piece;
+            piece.blocksPlayer = std::fabs(normal.y) / normalLength < 0.7f;
+            piece.points = BuildConvexHull({
+                { va.px, va.pz }, { vb.px, vb.pz }, { vc.px, vc.pz }
+            });
+            if (piece.points.size() < 3)
+                continue;
+
+            piece.minY = std::min({ va.py, vb.py, vc.py });
+            piece.maxY = std::max({ va.py, vb.py, vc.py });
+            piece.area = PolygonArea(piece.points);
+            if (piece.area > 1e-8f)
+                pieces.push_back(std::move(piece));
+        }
+
+        for (size_t i = 0; i < pieces.size(); ++i)
+        {
+            if (cancelled && cancelled())
+                return {};
+            bool merged = true;
+            while (merged)
+            {
+                merged = false;
+                for (size_t j = i + 1; j < pieces.size(); ++j)
+                {
+                    if ((j % 256 == 0) && cancelled && cancelled())
+                        return {};
+                    if (!TryMerge(pieces[i], pieces[j]))
+                        continue;
+                    pieces.erase(pieces.begin() + static_cast<std::ptrdiff_t>(j));
+                    merged = true;
+                    break;
+                }
+            }
+        }
+
+        std::vector<DMeshColliderPiece> result;
+        result.reserve(pieces.size());
+        for (auto& piece : pieces)
+            result.push_back({ std::move(piece.points), piece.minY, piece.maxY,
+                               piece.blocksPlayer });
+        return result;
+    }
+
     std::string FormatVec3(const glm::vec3& v)
     {
         std::ostringstream oss;
@@ -61,6 +245,7 @@ DMeshModel::DMeshModel(DMeshModel&& other) noexcept
     , m_Flags(other.m_Flags)
     , m_BoundsMin(other.m_BoundsMin)
     , m_BoundsMax(other.m_BoundsMax)
+    , m_ColliderPieces(std::move(other.m_ColliderPieces))
     , m_Submeshes(std::move(other.m_Submeshes))
     , m_Sockets(std::move(other.m_Sockets))
     , m_Meta(std::move(other.m_Meta))
@@ -86,6 +271,7 @@ DMeshModel& DMeshModel::operator=(DMeshModel&& other) noexcept
         m_Flags = other.m_Flags;
         m_BoundsMin = other.m_BoundsMin;
         m_BoundsMax = other.m_BoundsMax;
+        m_ColliderPieces = std::move(other.m_ColliderPieces);
         m_Submeshes = std::move(other.m_Submeshes);
         m_Sockets = std::move(other.m_Sockets);
         m_Meta = std::move(other.m_Meta);
@@ -106,17 +292,25 @@ void DMeshModel::Destroy()
     if (m_VAO) { glDeleteVertexArrays(1, &m_VAO); m_VAO = 0; }
     m_Submeshes.clear();
     m_Sockets.clear();
+    m_ColliderPieces.clear();
     m_VertexCount = 0;
     m_IndexCount = 0;
 }
 
 void DMeshModel::Upload(const DMesh::CPUAsset& cpuAsset)
 {
+    Upload(cpuAsset, DMeshIO::BuildColliderPieces(cpuAsset));
+}
+
+void DMeshModel::Upload(const DMesh::CPUAsset& cpuAsset,
+                        std::vector<DMeshColliderPiece> colliderPieces)
+{
     Destroy();
 
     m_Flags = cpuAsset.flags;
     m_BoundsMin = cpuAsset.boundsMin;
     m_BoundsMax = cpuAsset.boundsMax;
+    m_ColliderPieces = std::move(colliderPieces);
     m_VertexCount = static_cast<uint32_t>(cpuAsset.vertices.size());
     m_IndexCount = static_cast<uint32_t>(cpuAsset.indices.size());
     m_Sockets = cpuAsset.sockets;
@@ -623,6 +817,22 @@ bool DMeshIO::LoadCPU(const std::string& dmeshPath, DMesh::CPUAsset& outAsset, c
     }
 
     return true;
+}
+
+std::vector<DMeshColliderPiece> DMeshIO::BuildColliderPieces(
+    const DMesh::CPUAsset& asset, const std::function<bool()>& cancelled)
+{
+    return BuildColliderPiecesImpl(asset, cancelled);
+}
+
+std::unique_ptr<DMeshModel> DMeshIO::UploadPreparedModel(
+    const DMesh::CPUAsset& asset, std::vector<DMeshColliderPiece> colliderPieces,
+    const std::string& sourcePath)
+{
+    auto model = std::make_unique<DMeshModel>();
+    model->m_SourcePath = sourcePath;
+    model->Upload(asset, std::move(colliderPieces));
+    return model;
 }
 
 std::unique_ptr<DMeshModel> DMeshIO::LoadModel(const std::string& dmeshPath, const std::string& xmlPath, std::string* outError)

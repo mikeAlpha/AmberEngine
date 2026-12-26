@@ -15,11 +15,9 @@ static void MouseButtonCallback(GLFWwindow*, int button, int action, int);
 static void ScrollCallback(GLFWwindow*, double xoffset, double yoffset);
 static void FramebufferSizeCallback(GLFWwindow* win, int width, int height);
 
-Window::Window(int width, int height, const std::string& title)
+Window::Window(int width, int height, const std::string& title, bool fullscreen)
     : m_Width(width), m_Height(height), m_Title(title)
 {
-    std::cout << "[Window] Created: " << m_Title
-              << " (" << m_Width << "x" << m_Height << ")\n";
     if (!glfwInit())
     {
         std::cerr << "[Window] Failed to initialize GLFW\n";
@@ -31,7 +29,23 @@ Window::Window(int width, int height, const std::string& title)
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_SAMPLES, 4);
 
-    window = glfwCreateWindow(m_Width, m_Height, m_Title.c_str(), nullptr, nullptr);
+    GLFWmonitor* monitor = fullscreen ? glfwGetPrimaryMonitor() : nullptr;
+    if (fullscreen)
+    {
+        const GLFWvidmode* mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
+        if (!mode)
+        {
+            std::cerr << "[Window] Failed to get the primary monitor video mode for fullscreen.\n";
+            glfwTerminate();
+            return;
+        }
+        m_Width = mode->width;
+        m_Height = mode->height;
+    }
+
+    std::cout << "[Window] Creating: " << m_Title
+              << " (" << m_Width << "x" << m_Height << ")\n";
+    window = glfwCreateWindow(m_Width, m_Height, m_Title.c_str(), monitor, nullptr);
     if (!window)
     {
         std::cerr << "[Window] Failed to create GLFW window\n";

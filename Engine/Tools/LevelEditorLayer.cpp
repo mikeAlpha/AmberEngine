@@ -1,13 +1,17 @@
 #include "LevelEditorLayer.h"
+#include "EditorAssetLoader.h"
 
 #include "Assets/DMeshLoader.h"
 #include "Core/Application.h"
 #include "Core/Input.h"
 #include "Platform/Window.h"
+#include "Physics/ColliderComponent.h"
 #include "Renderer/BuiltinShaders.h"
 #include "Renderer/Shader.h"
+#include "Scene/Components/GridGroundComponent.h"
 #include "Scene/Components/RenderComponent.h"
 #include "Scene/Components/TransformComponent.h"
+#include "Scene/SceneSerializer.h"
 
 #include <GLFW/glfw3.h>
 #include <glad/glad.h>
@@ -17,7 +21,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
+#include <iostream>
+#include <sstream>
 #include <system_error>
 
 #ifdef _WIN32
@@ -73,6 +80,40 @@ namespace
         return glm::length(point - (start + segment * along));
     }
 
+    std::string GridCellsToText(const std::vector<std::string>& cells)
+    {
+        std::string text;
+        for (const std::string& row : cells)
+        {
+            text += row;
+            text.push_back('\n');
+        }
+        return text;
+    }
+
+    std::vector<std::string> GridTextToCells(const char* text)
+    {
+        std::vector<std::string> cells;
+        std::istringstream input(text ? text : "");
+        std::string row;
+        while (std::getline(input, row))
+        {
+            if (!row.empty() && row.back() == '\r')
+                row.pop_back();
+            if (!row.empty())
+                cells.push_back(std::move(row));
+        }
+        return cells;
+    }
+
+    int ResizeGridTextBuffer(ImGuiInputTextCallbackData* data)
+    {
+        auto* buffer = static_cast<std::vector<char>*>(data->UserData);
+        buffer->resize(static_cast<size_t>(data->BufTextLen) + 1);
+        data->Buf = buffer->data();
+        return 0;
+    }
+
     glm::vec3 AxisVector(int axis)
     {
         glm::vec3 result(0.0f);
@@ -93,6 +134,17 @@ LevelEditorLayer::~LevelEditorLayer() = default;
 
 void LevelEditorLayer::OnAttach()
 {
+    try
+    {
+        m_AssetLoader = std::make_unique<EditorAssetLoader>();
+    }
+    catch (const std::system_error& error)
+    {
+        m_Status = "Could not start asset loader: " + std::string(error.what());
+        std::cerr << "[LevelEditor] " << m_Status << "\n";
+        return;
+    }
+
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
@@ -105,6 +157,24 @@ void LevelEditorLayer::OnAttach()
         return;
     }
 
+    m_ColliderShader = std::make_unique<Shader>(
+        Shader::FromSource(BuiltinShaders::UNLIT_VERTEX, BuiltinShaders::UNLIT_FRAGMENT,
+                           "LevelEditorColliders"));
+    if (!m_ColliderShader->IsValid())
+    {
+        m_Status = "Failed to create the editor collider visualization shader.";
+        return;
+    }
+
+    glGenVertexArrays(1, &m_ColliderVAO);
+    glGenBuffers(1, &m_ColliderVBO);
+    glBindVertexArray(m_ColliderVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, m_ColliderVBO);
+    glBufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_DYNAMIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
+    glBindVertexArray(0);
+
     std::string error;
     if (!ResolveProject(&error))
     {
@@ -115,11 +185,31 @@ void LevelEditorLayer::OnAttach()
     if (m_SceneFiles.empty())
     {
         m_Status = "No .dscene files found in " + (m_ProjectRoot / "scenes").string();
+        RefreshMeshAssets(&error);
         return;
     }
 
     if (!LoadScene(m_SceneFiles.front(), &error))
         m_Status = error;
+}
+
+void LevelEditorLayer::OnDetach()
+{
+    m_AssetLoader.reset();
+    m_Scene.Clear();
+    m_GridModels.clear();
+    m_MeshModels.clear();
+    m_SelectedObject = nullptr;
+    if (m_ColliderVBO)
+    {
+        glDeleteBuffers(1, &m_ColliderVBO);
+        m_ColliderVBO = 0;
+    }
+    if (m_ColliderVAO)
+    {
+        glDeleteVertexArrays(1, &m_ColliderVAO);
+        m_ColliderVAO = 0;
+    }
 }
 
 bool LevelEditorLayer::ResolveProject(std::string* outError)
@@ -183,43 +273,25 @@ bool LevelEditorLayer::ResolveProject(std::string* outError)
     }
 
     std::sort(m_SceneFiles.begin(), m_SceneFiles.end());
-    return RefreshMeshAssets(outError);
+    return true;
 }
 
 bool LevelEditorLayer::RefreshMeshAssets(std::string* outError)
 {
-    m_MeshAssets.clear();
-    std::error_code error;
-    const std::filesystem::recursive_directory_iterator end;
-    std::filesystem::recursive_directory_iterator it(
-        m_AssetDirectory, std::filesystem::directory_options::skip_permission_denied, error);
-    if (error)
+    if (!m_AssetLoader)
     {
-        if (outError) *outError = "Could not enumerate asset directory: " + error.message();
+        if (outError) *outError = "Asset loader is not available.";
         return false;
     }
 
-    while (it != end)
-    {
-        if (it->is_regular_file(error) && !error && it->path().extension() == ".dmesh")
-            m_MeshAssets.push_back(it->path().lexically_relative(m_AssetDirectory));
-        if (error)
-        {
-            if (outError) *outError = "Could not inspect asset directory: " + error.message();
-            return false;
-        }
-
-        it.increment(error);
-        if (error)
-        {
-            if (outError) *outError = "Could not enumerate asset directory: " + error.message();
-            return false;
-        }
-    }
-
-    std::sort(m_MeshAssets.begin(), m_MeshAssets.end());
-    m_SelectedMeshAssetIndex = std::min(m_SelectedMeshAssetIndex,
-                                        m_MeshAssets.empty() ? size_t(0) : m_MeshAssets.size() - 1);
+    EditorAssetLoader::Request request;
+    request.kind = EditorAssetLoader::Kind::Scan;
+    request.id = ++m_NextAssetRequest;
+    request.generation = m_SceneGeneration;
+    request.assetDirectory = m_AssetDirectory;
+    m_ScanRequest = request.id;
+    m_PendingRequests.insert(request.id);
+    m_AssetLoader->Submit(std::move(request));
     return true;
 }
 
@@ -228,16 +300,51 @@ bool LevelEditorLayer::LoadScene(const std::filesystem::path& scenePath, std::st
     Scene loaded;
     if (!loaded.LoadFromFile(scenePath.string(), outError))
         return false;
-    if (!loaded.LoadAssets(m_AssetDirectory.string(), m_WorldShader.get(), outError))
-        return false;
+    for (const auto& object : loaded.GetObjects())
+    {
+        const auto* render = object->GetComponent<RenderComponent>();
+        const auto* grid = object->GetComponent<GridGroundComponent>();
+        if (grid && render && !render->AssetPath.empty())
+        {
+            if (outError) *outError = "Object '" + object->Name +
+                                      "' cannot use both a render asset and generated GridGround geometry.";
+            return false;
+        }
+        const auto* collider = object->GetComponent<ColliderComponent>();
+        if (collider && collider->shape == ColliderShape::MeshFootprint && !grid &&
+            (!render || render->AssetPath.empty()))
+        {
+            if (outError) *outError = "Mesh-footprint collider on '" + object->Name +
+                                      "' requires a render mesh.";
+            return false;
+        }
+    }
 
+    const bool importsCancelled = !m_ImportRequests.empty();
+    m_AssetLoader->SetGeneration(++m_SceneGeneration);
+    m_PendingRequests.clear();
+    m_ImportRequests.clear();
+    m_MeshRequests.clear();
+    m_GridRequests.clear();
+    m_GridTargets.clear();
+    m_AssetErrors.clear();
+    m_ScanRequest = 0;
     m_Scene = std::move(loaded);
+    m_GridModels.clear();
+    m_MeshModels.clear();
     m_CurrentScenePath = scenePath;
     m_SelectedObject = nullptr;
+    m_GridEditorComponent = nullptr;
+    m_GridEditorBuffer.clear();
     m_SceneLoaded = true;
     m_Dirty = false;
-    FrameScene();
-    m_Status = "Loaded " + scenePath.filename().string();
+    m_FrameWhenLoaded = true;
+    ReloadSceneAssets();
+    std::string scanError;
+    if (!RefreshMeshAssets(&scanError))
+        m_AssetErrors.push_back(scanError);
+    m_Status = "Loading assets for " + scenePath.filename().string() +
+               (importsCancelled ? "; pending imports were canceled." : ".");
     return true;
 }
 
@@ -246,6 +353,11 @@ bool LevelEditorLayer::SaveScene()
     if (!m_SceneLoaded || m_CurrentScenePath.empty())
     {
         m_Status = "No scene is loaded.";
+        return false;
+    }
+    if (!m_ImportRequests.empty())
+    {
+        m_Status = "Wait for pending mesh imports before saving.";
         return false;
     }
 
@@ -258,6 +370,311 @@ bool LevelEditorLayer::SaveScene()
 
     m_Dirty = false;
     m_Status = "Saved " + m_CurrentScenePath.filename().string();
+    return true;
+}
+
+bool LevelEditorLayer::ReloadSceneAssets()
+{
+    if (!m_AssetLoader)
+    {
+        m_Status = "Asset loader is not available.";
+        return false;
+    }
+
+    for (const auto& object : m_Scene.GetObjects())
+    {
+        auto* render = object->GetComponent<RenderComponent>();
+        const auto* grid = object->GetComponent<GridGroundComponent>();
+        if (grid)
+        {
+            if (!render)
+                render = &object->AddComponent<RenderComponent>();
+            render->ShaderPtr = m_WorldShader.get();
+            render->UseDMeshEmissive = false;
+            EditorAssetLoader::Request request;
+            request.kind = EditorAssetLoader::Kind::Grid;
+            request.id = ++m_NextAssetRequest;
+            request.generation = m_SceneGeneration;
+            request.grid.cells = grid->cells;
+            request.grid.tileSize = grid->tileSize;
+            request.grid.wallHeight = grid->wallHeight;
+            request.grid.seed = grid->seed;
+            request.grid.floorColor = grid->floorColor;
+            request.grid.ceilingColor = grid->ceilingColor;
+            request.grid.wallColor = grid->wallColor;
+            m_GridRequests[object.get()] = request.id;
+            m_GridTargets[request.id] = object.get();
+            m_PendingRequests.insert(request.id);
+            m_AssetLoader->Submit(std::move(request));
+            continue;
+        }
+        if (!render)
+            continue;
+
+        render->ShaderPtr = m_WorldShader.get();
+        if (render->AssetPath.empty())
+        {
+            render->DMeshPtr = nullptr;
+            continue;
+        }
+        const std::string key = std::filesystem::path(render->AssetPath).generic_string();
+        const auto cached = m_MeshModels.find(key);
+        if (cached != m_MeshModels.end())
+        {
+            render->DMeshPtr = cached->second.get();
+            continue;
+        }
+        render->DMeshPtr = nullptr;
+        if (m_MeshRequests.find(key) != m_MeshRequests.end())
+            continue;
+
+        EditorAssetLoader::Request request;
+        request.kind = EditorAssetLoader::Kind::Mesh;
+        request.id = ++m_NextAssetRequest;
+        request.generation = m_SceneGeneration;
+        request.assetDirectory = m_AssetDirectory;
+        request.path = render->AssetPath;
+        m_MeshRequests[key] = request.id;
+        m_PendingRequests.insert(request.id);
+        m_AssetLoader->Submit(std::move(request));
+    }
+    m_Status = "Loading scene assets...";
+    return true;
+}
+
+void LevelEditorLayer::ProcessAssetResult()
+{
+    if (!m_AssetLoader)
+        return;
+    EditorAssetLoader::Result result;
+    if (!m_AssetLoader->TryPop(result))
+        return;
+
+    if (result.generation != m_SceneGeneration)
+    {
+        if (result.copied)
+        {
+            m_Status = result.error.empty()
+                ? "Import finished after the scene changed; asset retained at " + result.sourcePath
+                : "Import failed after the scene changed: " + result.error +
+                  " Asset retained at " + result.sourcePath;
+            m_AssetErrors.push_back(m_Status);
+            std::string error;
+            if (!RefreshMeshAssets(&error))
+                m_AssetErrors.push_back(error);
+        }
+        return;
+    }
+
+    m_PendingRequests.erase(result.id);
+    if (result.kind == EditorAssetLoader::Kind::Import)
+        m_ImportRequests.erase(result.id);
+
+    SceneObject* gridObject = nullptr;
+    if (result.kind == EditorAssetLoader::Kind::Grid)
+    {
+        const auto target = m_GridTargets.find(result.id);
+        if (target == m_GridTargets.end())
+            return;
+        gridObject = target->second;
+        m_GridTargets.erase(target);
+        const auto latest = m_GridRequests.find(gridObject);
+        if (latest == m_GridRequests.end() || latest->second != result.id)
+            return;
+        m_GridRequests.erase(latest);
+        if (!gridObject->GetComponent<GridGroundComponent>())
+            return;
+    }
+    if (result.kind == EditorAssetLoader::Kind::Mesh)
+    {
+        const auto pending = m_MeshRequests.find(result.assetPath);
+        if (pending == m_MeshRequests.end() || pending->second != result.id)
+            return;
+        m_MeshRequests.erase(pending);
+    }
+    if (result.kind == EditorAssetLoader::Kind::Scan && result.id != m_ScanRequest)
+        return;
+    if (result.kind == EditorAssetLoader::Kind::Scan)
+        m_ScanRequest = 0;
+
+    auto report = [this](const std::string& message) {
+        m_Status = message;
+        m_AssetErrors.push_back(message);
+        std::cerr << "[LevelEditor] " << message << "\n";
+    };
+    if (!result.error.empty())
+    {
+        const std::string subject = gridObject ? gridObject->Name : result.assetPath;
+        report("Asset operation failed" + (subject.empty() ? "" : " (" + subject + ")") +
+               ": " + result.error +
+               (result.copied ? " Asset retained at " + result.sourcePath : ""));
+        if (result.copied)
+        {
+            std::string error;
+            if (!RefreshMeshAssets(&error))
+                report("Asset refresh failed: " + error);
+        }
+        return;
+    }
+    if (result.kind == EditorAssetLoader::Kind::Scan)
+    {
+        m_MeshAssets = std::move(result.paths);
+        m_SelectedMeshAssetIndex = std::min(m_SelectedMeshAssetIndex,
+                                            m_MeshAssets.empty() ? size_t(0) : m_MeshAssets.size() - 1);
+        return;
+    }
+
+    DMeshModel* model = nullptr;
+    if (result.kind != EditorAssetLoader::Kind::Grid)
+    {
+        const auto cached = m_MeshModels.find(result.assetPath);
+        if (cached != m_MeshModels.end())
+            model = cached->second.get();
+    }
+    if (!model)
+    {
+        auto uploaded = DMeshIO::UploadPreparedModel(
+            result.asset, std::move(result.colliderPieces), result.sourcePath);
+        if (!uploaded || !uploaded->IsValid())
+        {
+            report("Could not upload mesh " + result.assetPath +
+                   (result.copied ? "; imported asset retained at " + result.sourcePath : ""));
+            if (result.copied)
+            {
+                std::string error;
+                if (!RefreshMeshAssets(&error))
+                    report("Asset refresh failed: " + error);
+            }
+            return;
+        }
+        model = uploaded.get();
+        if (gridObject)
+            m_GridModels[gridObject] = std::move(uploaded);
+        else
+            m_MeshModels.emplace(result.assetPath, std::move(uploaded));
+    }
+
+    if (gridObject)
+    {
+        auto* render = gridObject->GetComponent<RenderComponent>();
+        if (render)
+            render->DMeshPtr = model;
+    }
+    else if (result.kind == EditorAssetLoader::Kind::Import)
+    {
+        if (model->GetColliderPieces().empty())
+        {
+            report("The loaded mesh has no valid collider; reload the scene before importing it again.");
+            return;
+        }
+        const std::filesystem::path assetPath(result.assetPath);
+        const std::string baseName = assetPath.stem().string().empty() ? "Mesh" : assetPath.stem().string();
+        std::string objectName = baseName;
+        for (size_t suffix = 2; m_Scene.FindObject(objectName); ++suffix)
+            objectName = baseName + " (" + std::to_string(suffix) + ")";
+        SceneObject& object = m_Scene.CreateObject(objectName);
+        auto& render = object.AddComponent<RenderComponent>();
+        render.AssetPath = result.assetPath;
+        render.ShaderPtr = m_WorldShader.get();
+        render.DMeshPtr = model;
+        auto& collider = object.AddComponent<ColliderComponent>();
+        collider.shape = ColliderShape::MeshFootprint;
+        collider.blocksPlayer = true;
+        collider.blocksLineOfSight = true;
+        collider.bounds.min = model->GetBoundsMin();
+        collider.bounds.max = model->GetBoundsMax();
+        m_SelectedObject = &object;
+        m_Dirty = true;
+        FrameScene();
+        m_Status = "Added " + assetPath.filename().string() + " to the scene.";
+        if (result.copied)
+        {
+            std::string error;
+            if (!RefreshMeshAssets(&error))
+                report("Imported mesh, but asset refresh failed: " + error);
+        }
+    }
+    else
+    {
+        for (const auto& object : m_Scene.GetObjects())
+        {
+            auto* render = object->GetComponent<RenderComponent>();
+            if (render && !object->GetComponent<GridGroundComponent>() &&
+                std::filesystem::path(render->AssetPath).generic_string() == result.assetPath)
+                render->DMeshPtr = model;
+        }
+    }
+    if (result.kind != EditorAssetLoader::Kind::Import && model->GetColliderPieces().empty())
+    {
+        for (const auto& object : m_Scene.GetObjects())
+        {
+            const auto* render = object->GetComponent<RenderComponent>();
+            const auto* collider = object->GetComponent<ColliderComponent>();
+            if (render && render->DMeshPtr == model && collider &&
+                collider->shape == ColliderShape::MeshFootprint)
+                report("Mesh-footprint collider on '" + object->Name +
+                       "' requires a non-degenerate XZ footprint.");
+        }
+    }
+}
+
+bool LevelEditorLayer::AddSelectedComponent(const std::string& type)
+{
+    if (!m_SelectedObject)
+        return false;
+
+    if (type == "GridGround")
+    {
+        const auto* render = m_SelectedObject->GetComponent<RenderComponent>();
+        if (render && !render->AssetPath.empty())
+        {
+            m_Status = "Remove the Render asset before adding generated GridGround geometry.";
+            return false;
+        }
+    }
+
+    std::string error;
+    std::unique_ptr<Component> component = SceneSerializer::CreateComponent(type, &error);
+    if (!component)
+    {
+        m_Status = "Add component failed: " + error;
+        return false;
+    }
+
+    const char* serializationType = component->SerializationType();
+    if (!serializationType)
+    {
+        m_Status = "Component '" + type + "' cannot be serialized.";
+        return false;
+    }
+    if (dynamic_cast<ColliderComponent*>(component.get()) &&
+        m_SelectedObject->GetComponent<ColliderComponent>())
+    {
+        m_Status = "Object already has a Collider component.";
+        return false;
+    }
+    for (const auto& existing : m_SelectedObject->GetComponents())
+    {
+        const char* existingType = existing->SerializationType();
+        if (existingType && type == existingType)
+        {
+            m_Status = "Object already has a " + type + " component.";
+            return false;
+        }
+    }
+
+    if (auto* grid = dynamic_cast<GridGroundComponent*>(component.get()))
+        grid->cells = { "." };
+
+    m_SelectedObject->AddComponentInstance(std::move(component));
+    m_Dirty = true;
+    m_Status = "Added " + type + " component.";
+    if (type == "GridGround")
+    {
+        m_GridEditorComponent = nullptr;
+        m_GridEditorBuffer.clear();
+        ReloadSceneAssets();
+    }
     return true;
 }
 
@@ -276,103 +693,7 @@ void LevelEditorLayer::ImportMeshFile()
         m_Status = "Select a .dmesh file.";
         return;
     }
-
-    std::error_code error;
-    const std::filesystem::path canonicalSource = std::filesystem::canonical(source, error);
-    if (error || !std::filesystem::is_regular_file(canonicalSource, error) || error)
-    {
-        m_Status = "Could not read the selected .dmesh file.";
-        return;
-    }
-
-    const std::filesystem::path canonicalAssetDirectory =
-        std::filesystem::canonical(m_AssetDirectory, error);
-    if (error)
-    {
-        m_Status = "Could not resolve the project assets directory: " + error.message();
-        return;
-    }
-
-    std::filesystem::path assetPath = canonicalSource.lexically_relative(canonicalAssetDirectory);
-    const bool alreadyInProjectAssets =
-        !assetPath.empty() && !assetPath.is_absolute() &&
-        *assetPath.begin() != "..";
-    std::filesystem::path importedMeshPath;
-    std::filesystem::path importedMetadataPath;
-    if (!alreadyInProjectAssets)
-    {
-        std::filesystem::path destination = m_AssetDirectory / source.filename();
-        const std::filesystem::path originalDestination = destination;
-        for (size_t suffix = 2; std::filesystem::exists(destination, error) && !error; ++suffix)
-        {
-            destination = originalDestination.parent_path() /
-                          (originalDestination.stem().string() + " (" +
-                           std::to_string(suffix) + ")" + originalDestination.extension().string());
-        }
-        if (error)
-        {
-            m_Status = "Could not inspect the project assets directory: " + error.message();
-            return;
-        }
-
-        if (!std::filesystem::copy_file(source, destination, error))
-        {
-            m_Status = "Could not copy the selected mesh into assets/: " + error.message();
-            return;
-        }
-        importedMeshPath = destination;
-
-        const std::filesystem::path sourceMetadata =
-            source.parent_path() / (source.stem().string() + ".dmeta.xml");
-        if (std::filesystem::exists(sourceMetadata, error) && !error)
-        {
-            importedMetadataPath =
-                destination.parent_path() / (destination.stem().string() + ".dmeta.xml");
-            if (!std::filesystem::copy_file(sourceMetadata, importedMetadataPath, error))
-            {
-                std::error_code cleanupError;
-                std::filesystem::remove(destination, cleanupError);
-                m_Status = "Could not copy the mesh metadata sidecar: " + error.message();
-                return;
-            }
-        }
-        if (error)
-        {
-            std::error_code cleanupError;
-            std::filesystem::remove(destination, cleanupError);
-            m_Status = "Could not inspect the mesh metadata sidecar: " + error.message();
-            return;
-        }
-
-        assetPath = destination.lexically_relative(m_AssetDirectory);
-    }
-
-    std::string refreshError;
-    if (!RefreshMeshAssets(&refreshError))
-    {
-        m_Status = "Mesh was copied, but asset refresh failed: " + refreshError;
-        return;
-    }
-    if (!AddMeshToScene(assetPath) && !importedMeshPath.empty())
-    {
-        const std::string addError = m_Status;
-        std::error_code cleanupError;
-        std::filesystem::remove(importedMeshPath, cleanupError);
-        if (!importedMetadataPath.empty())
-        {
-            std::error_code metadataCleanupError;
-            std::filesystem::remove(importedMetadataPath, metadataCleanupError);
-            if (!cleanupError)
-                cleanupError = metadataCleanupError;
-        }
-        if (cleanupError)
-            m_Status = addError + " Imported asset cleanup failed: " + cleanupError.message();
-        else
-        {
-            RefreshMeshAssets(&refreshError);
-            m_Status = addError;
-        }
-    }
+    QueueImport(source);
 }
 
 bool LevelEditorLayer::AddMeshToScene(const std::filesystem::path& assetPath)
@@ -383,38 +704,33 @@ bool LevelEditorLayer::AddMeshToScene(const std::filesystem::path& assetPath)
         return false;
     }
 
-    const std::filesystem::path fullPath = m_AssetDirectory / assetPath;
-    std::error_code error;
     if (assetPath.is_absolute() || assetPath.has_root_name() ||
-        assetPath.extension() != ".dmesh" ||
-        !std::filesystem::is_regular_file(fullPath, error) || error)
+        assetPath.extension() != ".dmesh")
     {
         m_Status = "The selected .dmesh asset is no longer available.";
         return false;
     }
-
-    const std::string baseName = assetPath.stem().string();
-    std::string objectName = baseName.empty() ? "Mesh" : baseName;
-    for (size_t suffix = 2; m_Scene.FindObject(objectName); ++suffix)
-        objectName = (baseName.empty() ? "Mesh" : baseName) + " (" + std::to_string(suffix) + ")";
-
-    SceneObject& object = m_Scene.CreateObject(objectName);
-    auto& render = object.AddComponent<RenderComponent>();
-    render.AssetPath = assetPath.generic_string();
-
-    std::string errorMessage;
-    if (!m_Scene.LoadAssets(m_AssetDirectory.string(), m_WorldShader.get(), &errorMessage))
-    {
-        m_Scene.DestroyObject(&object);
-        m_Status = "Could not add mesh: " + errorMessage;
-        return false;
-    }
-
-    m_SelectedObject = &object;
-    m_Dirty = true;
-    FrameScene();
-    m_Status = "Added " + assetPath.filename().string() + " to the scene.";
+    QueueImport(m_AssetDirectory / assetPath);
     return true;
+}
+
+void LevelEditorLayer::QueueImport(const std::filesystem::path& source)
+{
+    if (!m_AssetLoader || !m_SceneLoaded)
+    {
+        m_Status = "Load a scene before importing a mesh.";
+        return;
+    }
+    EditorAssetLoader::Request request;
+    request.kind = EditorAssetLoader::Kind::Import;
+    request.id = ++m_NextAssetRequest;
+    request.generation = m_SceneGeneration;
+    request.assetDirectory = m_AssetDirectory;
+    request.path = source;
+    m_PendingRequests.insert(request.id);
+    m_ImportRequests.insert(request.id);
+    m_AssetLoader->Submit(std::move(request));
+    m_Status = "Importing " + source.filename().string() + "...";
 }
 
 void LevelEditorLayer::RemoveSelectedObject()
@@ -423,13 +739,17 @@ void LevelEditorLayer::RemoveSelectedObject()
         return;
 
     const std::string removedName = m_SelectedObject->Name;
+    SceneObject* removed = m_SelectedObject;
     if (!m_Scene.DestroyObject(m_SelectedObject))
     {
         m_Status = "Could not remove the selected object.";
         return;
     }
-
+    m_GridRequests.erase(removed);
+    m_GridModels.erase(removed);
     m_SelectedObject = nullptr;
+    m_GridEditorComponent = nullptr;
+    m_GridEditorBuffer.clear();
     m_Dirty = true;
     FrameScene();
     m_Status = "Removed " + removedName + " from the scene.";
@@ -752,6 +1072,17 @@ bool LevelEditorLayer::UpdateGizmoDrag(const glm::vec2& mousePosition)
 
 SceneObject* LevelEditorLayer::PickSceneObject(const glm::vec2& mousePosition) const
 {
+    for (const auto& object : m_Scene.GetObjects())
+    {
+        if (object->Name != "player" || !object->Visible)
+            continue;
+        const auto* transform = object->GetComponent<TransformComponent>();
+        glm::vec2 playerScreen;
+        if (transform && ProjectToScreen(transform->Position, playerScreen) &&
+            glm::length(mousePosition - playerScreen) <= 12.0f)
+            return object.get();
+    }
+
     glm::vec3 rayOrigin;
     glm::vec3 rayDirection;
     if (!ScreenToRay(mousePosition, rayOrigin, rayDirection))
@@ -858,7 +1189,30 @@ void LevelEditorLayer::HandleViewportMouse()
 
 void LevelEditorLayer::DrawTransformGizmo()
 {
-    if (!m_SceneLoaded || !m_SelectedObject)
+    if (!m_SceneLoaded)
+        return;
+
+    const SceneObject* player = m_Scene.FindObject("player");
+    const auto* playerTransform = player ? player->GetComponent<TransformComponent>() : nullptr;
+    if (player && player->Visible && playerTransform)
+    {
+        glm::vec2 playerScreen;
+        if (ProjectToScreen(playerTransform->Position, playerScreen))
+        {
+            ImDrawList* markerDrawList = ImGui::GetBackgroundDrawList();
+            const ImVec2 center(playerScreen.x, playerScreen.y);
+            const ImU32 markerColor = IM_COL32(80, 220, 255, 255);
+            markerDrawList->AddCircle(center, 9.0f, markerColor, 0, 2.0f);
+            markerDrawList->AddLine(ImVec2(center.x - 5.0f, center.y),
+                                    ImVec2(center.x + 5.0f, center.y), markerColor, 2.0f);
+            markerDrawList->AddLine(ImVec2(center.x, center.y - 5.0f),
+                                    ImVec2(center.x, center.y + 5.0f), markerColor, 2.0f);
+            markerDrawList->AddText(ImVec2(center.x + 12.0f, center.y - 8.0f),
+                                    markerColor, "PLAYER");
+        }
+    }
+
+    if (!m_SelectedObject)
         return;
 
     const auto* transform = m_SelectedObject->GetComponent<TransformComponent>();
@@ -970,6 +1324,12 @@ void LevelEditorLayer::DrawTransformGizmo()
 
 void LevelEditorLayer::OnUpdate(float)
 {
+    ProcessAssetResult();
+    if (m_FrameWhenLoaded && m_PendingRequests.empty())
+    {
+        FrameScene();
+        m_FrameWhenLoaded = false;
+    }
     RenderScene();
 
     GLFWwindow* window = m_App->GetWindow().GetNativeWindow();
@@ -992,12 +1352,16 @@ void LevelEditorLayer::OnUpdate(float)
 
     if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS)
     {
+        m_FrameWhenLoaded = false;
         m_CameraYaw -= Input::GetMouseDX() * 0.005f;
         m_CameraPitch = std::clamp(m_CameraPitch + Input::GetMouseDY() * 0.005f, -1.45f, 1.45f);
     }
 
     if (std::abs(Input::GetScrollY()) > 0.001f)
+    {
+        m_FrameWhenLoaded = false;
         m_CameraDistance = std::clamp(m_CameraDistance * std::pow(0.88f, Input::GetScrollY()), 5.0f, 1000.0f);
+    }
 }
 
 void LevelEditorLayer::RenderScene()
@@ -1042,6 +1406,9 @@ void LevelEditorLayer::RenderScene()
     m_WorldShader->SetFloat("uFogDensity", 0.0f);
     m_Scene.Render(projection, view);
 
+    if (m_ShowColliders)
+        RenderColliders();
+
     if (!m_SelectedObject)
         return;
 
@@ -1061,6 +1428,104 @@ void LevelEditorLayer::RenderScene()
     glLineWidth(2.0f);
     render->DMeshPtr->Draw(*m_WorldShader, render->UseDMeshEmissive);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+}
+
+void LevelEditorLayer::RenderColliders()
+{
+    std::vector<glm::vec3> allLines;
+    std::vector<glm::vec3> selectedLines;
+    constexpr int boxEdges[12][2] = {
+        {0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6},
+        {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}
+    };
+
+    for (const auto& object : m_Scene.GetObjects())
+    {
+        const auto* collider = object->GetComponent<ColliderComponent>();
+        if (!collider)
+            continue;
+
+        std::vector<glm::vec3>& lines =
+            object.get() == m_SelectedObject ? selectedLines : allLines;
+        if (collider->shape == ColliderShape::MeshFootprint)
+        {
+            const auto* render = object->GetComponent<RenderComponent>();
+            const auto* transform = object->GetComponent<TransformComponent>();
+            if (render && render->DMeshPtr && transform &&
+                !render->DMeshPtr->GetColliderPieces().empty())
+            {
+                const glm::mat4 matrix = transform->GetTransform();
+                for (const DMeshColliderPiece& piece : render->DMeshPtr->GetColliderPieces())
+                {
+                    std::vector<glm::vec3> bottom;
+                    std::vector<glm::vec3> top;
+                    bottom.reserve(piece.points.size());
+                    top.reserve(piece.points.size());
+                    for (const glm::vec2& point : piece.points)
+                    {
+                        bottom.emplace_back(glm::vec3(
+                            matrix * glm::vec4(point.x, piece.minY, point.y, 1.0f)));
+                        top.emplace_back(glm::vec3(
+                            matrix * glm::vec4(point.x, piece.maxY, point.y, 1.0f)));
+                    }
+
+                    for (size_t i = 0; i < bottom.size(); ++i)
+                    {
+                        const size_t next = (i + 1) % bottom.size();
+                        lines.push_back(bottom[i]);
+                        lines.push_back(bottom[next]);
+                        lines.push_back(top[i]);
+                        lines.push_back(top[next]);
+                        lines.push_back(bottom[i]);
+                        lines.push_back(top[i]);
+                    }
+                }
+                continue;
+            }
+        }
+
+        const glm::vec3& min = collider->bounds.min;
+        const glm::vec3& max = collider->bounds.max;
+        const glm::vec3 corners[8] = {
+            { min.x, min.y, min.z }, { max.x, min.y, min.z },
+            { max.x, max.y, min.z }, { min.x, max.y, min.z },
+            { min.x, min.y, max.z }, { max.x, min.y, max.z },
+            { max.x, max.y, max.z }, { min.x, max.y, max.z }
+        };
+        for (const auto& edge : boxEdges)
+        {
+            lines.push_back(corners[edge[0]]);
+            lines.push_back(corners[edge[1]]);
+        }
+    }
+
+    if (allLines.empty() && selectedLines.empty())
+        return;
+
+    const GLboolean depthWasEnabled = glIsEnabled(GL_DEPTH_TEST);
+    glDisable(GL_DEPTH_TEST);
+    glLineWidth(2.0f);
+    m_ColliderShader->use();
+    m_ColliderShader->SetMatrix("uMVP", m_ViewProjection);
+    glBindVertexArray(m_ColliderVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, m_ColliderVBO);
+
+    const auto drawLines = [&](const std::vector<glm::vec3>& lines, const glm::vec4& color) {
+        if (lines.empty())
+            return;
+        m_ColliderShader->SetVector4("uColor", color);
+        glBufferData(GL_ARRAY_BUFFER,
+                     static_cast<GLsizeiptr>(lines.size() * sizeof(glm::vec3)),
+                     lines.data(), GL_DYNAMIC_DRAW);
+        glDrawArrays(GL_LINES, 0, static_cast<GLsizei>(lines.size()));
+    };
+    drawLines(allLines, { 0.18f, 0.88f, 0.98f, 1.0f });
+    drawLines(selectedLines, { 1.0f, 0.68f, 0.18f, 1.0f });
+
+    glBindVertexArray(0);
+    glLineWidth(1.0f);
+    if (depthWasEnabled)
+        glEnable(GL_DEPTH_TEST);
 }
 
 void LevelEditorLayer::RenderHierarchy()
@@ -1110,10 +1575,12 @@ void LevelEditorLayer::RenderHierarchy()
     ImGui::Separator();
     if (m_SceneLoaded)
     {
+        ImGui::Checkbox("Show Colliders", &m_ShowColliders);
         ImGui::TextUnformatted("Project Meshes");
         if (m_MeshAssets.empty())
         {
-            ImGui::TextDisabled("No .dmesh files found in assets/");
+            ImGui::TextDisabled("%s", m_ScanRequest ? "Scanning assets..." :
+                                                     "No .dmesh files found in assets/");
         }
         else
         {
@@ -1145,7 +1612,7 @@ void LevelEditorLayer::RenderHierarchy()
             if (!RefreshMeshAssets(&error))
                 m_Status = "Asset refresh failed: " + error;
             else
-                m_Status = "Refreshed project mesh assets.";
+                m_Status = "Refreshing project mesh assets...";
         }
 
         ImGui::Separator();
@@ -1155,7 +1622,11 @@ void LevelEditorLayer::RenderHierarchy()
             ImGui::PushID(static_cast<int>(i));
             const bool selected = object == m_SelectedObject;
             if (ImGui::Selectable(object->Name.c_str(), selected))
+            {
                 m_SelectedObject = object;
+                m_GridEditorComponent = nullptr;
+                m_GridEditorBuffer.clear();
+            }
             ImGui::PopID();
         }
 
@@ -1201,6 +1672,7 @@ void LevelEditorLayer::RenderInspector()
         ImGui::Text("%s", m_SelectedObject->Name.c_str());
         ImGui::Separator();
         auto* transform = m_SelectedObject->GetComponent<TransformComponent>();
+        bool reloadAssets = false;
         if (transform)
         {
             if (ImGui::DragFloat3("Position", &transform->Position.x, 0.1f))
@@ -1223,6 +1695,193 @@ void LevelEditorLayer::RenderInspector()
         if (ImGui::Checkbox("Visible", &m_SelectedObject->Visible))
             m_Dirty = true;
 
+        for (const auto& component : m_SelectedObject->GetComponents())
+        {
+            if (component.get() == transform)
+                continue;
+
+            const char* type = component->SerializationType();
+            if (!type)
+                continue;
+
+            ImGui::PushID(component.get());
+            if (ImGui::TreeNode(type))
+            {
+                if (auto* render = dynamic_cast<RenderComponent*>(component.get()))
+                {
+                    if (m_SelectedObject->HasComponent<GridGroundComponent>())
+                    {
+                        ImGui::TextDisabled("Mesh is generated by GridGround.");
+                    }
+                    else
+                    {
+                        const std::string preview = render->AssetPath.empty()
+                            ? "<No mesh>" : render->AssetPath;
+                        if (ImGui::BeginCombo("Mesh", preview.c_str()))
+                        {
+                            if (ImGui::Selectable("<No mesh>", render->AssetPath.empty()))
+                            {
+                                render->AssetPath.clear();
+                                reloadAssets = true;
+                                m_Dirty = true;
+                            }
+                            for (const auto& asset : m_MeshAssets)
+                            {
+                                const std::string assetPath = asset.generic_string();
+                                if (ImGui::Selectable(assetPath.c_str(), assetPath == render->AssetPath))
+                                {
+                                    render->AssetPath = assetPath;
+                                    reloadAssets = true;
+                                    m_Dirty = true;
+                                }
+                            }
+                            ImGui::EndCombo();
+                        }
+                    }
+                }
+
+                if (auto* collider = dynamic_cast<ColliderComponent*>(component.get()))
+                {
+                    int shape = collider->shape == ColliderShape::MeshFootprint ? 1 : 0;
+                    const char* shapeNames[] = { "AABB", "Mesh footprint" };
+                    if (ImGui::Combo("Shape", &shape, shapeNames, 2))
+                    {
+                        collider->shape = shape == 1
+                            ? ColliderShape::MeshFootprint : ColliderShape::AABB;
+                        m_Dirty = true;
+                    }
+                    if (ImGui::DragFloat3("Bounds min", &collider->bounds.min.x, 0.1f))
+                        m_Dirty = true;
+                    if (ImGui::DragFloat3("Bounds max", &collider->bounds.max.x, 0.1f))
+                        m_Dirty = true;
+                    if (ImGui::Checkbox("Blocks player", &collider->blocksPlayer))
+                        m_Dirty = true;
+                    if (ImGui::Checkbox("Blocks line of sight", &collider->blocksLineOfSight))
+                        m_Dirty = true;
+
+                }
+
+                if (auto* grid = dynamic_cast<GridGroundComponent*>(component.get()))
+                {
+                    if (m_GridEditorComponent != grid)
+                    {
+                        const std::string text = GridCellsToText(grid->cells);
+                        m_GridEditorBuffer.assign(text.begin(), text.end());
+                        m_GridEditorBuffer.resize(std::max<size_t>(8192, m_GridEditorBuffer.size() + 1), '\0');
+                        m_GridEditorBuffer[text.size()] = '\0';
+                        m_GridEditorComponent = grid;
+                    }
+                    if (m_GridEditorBuffer.empty())
+                        m_GridEditorBuffer.resize(8192, '\0');
+                    if (ImGui::InputTextMultiline("Cells", m_GridEditorBuffer.data(),
+                                                  m_GridEditorBuffer.size(),
+                                                  ImVec2(-1.0f, 150.0f),
+                                                  ImGuiInputTextFlags_CallbackResize,
+                                                  ResizeGridTextBuffer, &m_GridEditorBuffer))
+                    {
+                        grid->cells = GridTextToCells(m_GridEditorBuffer.data());
+                        m_Dirty = true;
+                    }
+                    if (ImGui::IsItemDeactivatedAfterEdit())
+                        reloadAssets = true;
+                }
+
+                std::vector<ComponentEditorProperty> properties;
+                component->GetEditorProperties(properties);
+                for (const ComponentEditorProperty& property : properties)
+                {
+                    if (!property.value)
+                        continue;
+                    bool changed = false;
+                    switch (property.type)
+                    {
+                    case ComponentEditorPropertyType::Boolean:
+                        changed = ImGui::Checkbox(property.name.c_str(),
+                                                  static_cast<bool*>(property.value));
+                        break;
+                    case ComponentEditorPropertyType::Integer:
+                        changed = ImGui::DragInt(property.name.c_str(),
+                                                 static_cast<int*>(property.value),
+                                                 property.speed,
+                                                 property.hasLimits ? static_cast<int>(property.minimum) : 0,
+                                                 property.hasLimits ? static_cast<int>(property.maximum) : 0);
+                        break;
+                    case ComponentEditorPropertyType::UnsignedInteger:
+                        changed = ImGui::InputScalar(property.name.c_str(), ImGuiDataType_U32,
+                                                     property.value);
+                        if (ImGui::IsItemDeactivatedAfterEdit() &&
+                            dynamic_cast<GridGroundComponent*>(component.get()))
+                            reloadAssets = true;
+                        break;
+                    case ComponentEditorPropertyType::Float:
+                        changed = ImGui::DragFloat(property.name.c_str(),
+                                                   static_cast<float*>(property.value),
+                                                   property.speed,
+                                                   property.hasLimits ? property.minimum : 0.0f,
+                                                   property.hasLimits ? property.maximum : 0.0f);
+                        if (ImGui::IsItemDeactivatedAfterEdit() &&
+                            dynamic_cast<GridGroundComponent*>(component.get()))
+                            reloadAssets = true;
+                        break;
+                    case ComponentEditorPropertyType::Vector3:
+                        changed = ImGui::DragFloat3(property.name.c_str(),
+                                                    &static_cast<glm::vec3*>(property.value)->x,
+                                                    property.speed);
+                        break;
+                    case ComponentEditorPropertyType::Color3:
+                        changed = ImGui::ColorEdit3(property.name.c_str(),
+                                                    &static_cast<glm::vec3*>(property.value)->x);
+                        if (ImGui::IsItemDeactivatedAfterEdit() &&
+                            dynamic_cast<GridGroundComponent*>(component.get()))
+                            reloadAssets = true;
+                        break;
+                    }
+                    if (changed)
+                        m_Dirty = true;
+                }
+
+                ImGui::TreePop();
+            }
+            ImGui::PopID();
+        }
+
+        const std::vector<std::string> componentTypes = SceneSerializer::GetRegisteredComponentTypes();
+        if (ImGui::BeginCombo("Add Component",
+                              m_SelectedComponentType.empty()
+                                  ? "Select component" : m_SelectedComponentType.c_str()))
+        {
+            for (const std::string& type : componentTypes)
+            {
+                if (type == "Transform")
+                    continue;
+                if ((type == "Collider" || type == "MineCollider") &&
+                    m_SelectedObject->GetComponent<ColliderComponent>())
+                    continue;
+                bool alreadyPresent = false;
+                for (const auto& component : m_SelectedObject->GetComponents())
+                {
+                    const char* existingType = component->SerializationType();
+                    if (existingType && type == existingType)
+                    {
+                        alreadyPresent = true;
+                        break;
+                    }
+                }
+                if (alreadyPresent)
+                    continue;
+
+                if (ImGui::Selectable(type.c_str(), type == m_SelectedComponentType))
+                    m_SelectedComponentType = type;
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Add") && !m_SelectedComponentType.empty())
+            AddSelectedComponent(m_SelectedComponentType);
+
+        if (reloadAssets)
+            ReloadSceneAssets();
+
         if (ImGui::Button("Save Scene"))
             SaveScene();
     }
@@ -1233,6 +1892,16 @@ void LevelEditorLayer::RenderInspector()
 
     ImGui::Separator();
     ImGui::TextWrapped("%s", m_Status.c_str());
+    if (!m_PendingRequests.empty())
+        ImGui::Text("Loading assets: %zu pending", m_PendingRequests.size());
+    if (!m_AssetErrors.empty() && ImGui::TreeNode("Asset errors"))
+    {
+        for (const std::string& error : m_AssetErrors)
+            ImGui::TextWrapped("%s", error.c_str());
+        if (ImGui::Button("Clear asset errors"))
+            m_AssetErrors.clear();
+        ImGui::TreePop();
+    }
     if (m_Dirty)
         ImGui::TextUnformatted("Unsaved changes");
 

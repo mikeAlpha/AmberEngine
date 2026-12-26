@@ -1,0 +1,56 @@
+#include "@AMBER_PROJECT@Layer.h"
+
+#include "Core/Application.h"
+#include "Renderer/BuiltinShaders.h"
+#include "Renderer/Shader.h"
+
+#include <glad/glad.h>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <iostream>
+#include <utility>
+
+@AMBER_PROJECT@Layer::@AMBER_PROJECT@Layer(Application* app, std::filesystem::path dataRoot)
+    : m_App(app), m_DataRoot(std::move(dataRoot))
+{
+}
+
+@AMBER_PROJECT@Layer::~@AMBER_PROJECT@Layer() = default;
+
+void @AMBER_PROJECT@Layer::OnAttach()
+{
+    glEnable(GL_DEPTH_TEST);
+    m_Shader = std::make_unique<Shader>(
+        Shader::FromSource(BuiltinShaders::LIT_VERTEX, BuiltinShaders::LIT_FRAGMENT, "@AMBER_PROJECT@"));
+    std::string error;
+    if (!m_Shader->IsValid())
+    {
+        std::cerr << "[@AMBER_PROJECT@] Could not create the scene shader.\n";
+        m_App->Stop();
+        return;
+    }
+    if (!m_Scene.LoadFromFile((m_DataRoot / "scenes" / "@AMBER_PROJECT@.dscene").string(), &error) ||
+        !m_Scene.LoadAssets((m_DataRoot / "assets").string(), m_Shader.get(), &error))
+    {
+        std::cerr << "[@AMBER_PROJECT@] " << error << '\n';
+        m_App->Stop();
+        return;
+    }
+    m_Ready = true;
+}
+
+void @AMBER_PROJECT@Layer::OnUpdate(float dt)
+{
+    glClearColor(0.06f, 0.07f, 0.09f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    m_Scene.Update(dt);
+
+    const glm::vec3 eye(0.0f, 3.0f, 7.0f);
+    const glm::mat4 view = glm::lookAt(eye, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    const glm::mat4 projection = glm::perspective(glm::radians(60.0f),
+        m_App->GetWindow().GetAspectRatio(), 0.1f, 200.0f);
+    m_Shader->use();
+    m_Shader->SetVector3("uViewPos", eye);
+    m_Shader->SetInt("uInspectorMode", 1);
+    m_Scene.Render(projection, view);
+}

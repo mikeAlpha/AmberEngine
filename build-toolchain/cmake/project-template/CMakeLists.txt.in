@@ -1,0 +1,14 @@
+add_executable(@AMBER_PROJECT@
+    src/main.cpp
+    src/@AMBER_PROJECT@Layer.cpp
+)
+
+target_link_libraries(@AMBER_PROJECT@ PRIVATE Engine)
+target_compile_definitions(@AMBER_PROJECT@ PRIVATE
+    "AMBER_PROJECT_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\""
+    "$<$<CONFIG:Release>:AMBER_RELEASE_GAME>"
+)
+
+install(TARGETS @AMBER_PROJECT@ RUNTIME DESTINATION .)
+install(DIRECTORY assets/ DESTINATION Engine/assets)
+install(DIRECTORY scenes/ DESTINATION Engine/scenes)

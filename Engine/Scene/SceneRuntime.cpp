@@ -24,8 +24,8 @@ namespace
         DMeshModel* model = nullptr;
     };
 
-    bool ResolveAssetPath(const fs::path& assetRoot, const std::string& assetName,
-                          fs::path& outPath, std::string* outError)
+    bool ResolveAssetPathInternal(const fs::path& assetRoot, const std::string& assetName,
+                                  fs::path& outPath, std::string* outError)
     {
         const fs::path relativePath(assetName);
         if (relativePath.empty() || relativePath.is_absolute() || relativePath.has_root_name())
@@ -64,6 +64,24 @@ namespace
     }
 }
 
+bool Scene::ResolveAssetPath(const std::string& assetDirectory, const std::string& assetName,
+                             std::string& outPath, std::string* outError)
+{
+    std::error_code ec;
+    const fs::path root = fs::canonical(assetDirectory, ec);
+    if (ec || !fs::is_directory(root, ec) || ec)
+    {
+        if (outError) *outError = "Scene asset directory does not exist: " + assetDirectory;
+        return false;
+    }
+
+    fs::path resolved;
+    if (!ResolveAssetPathInternal(root, assetName, resolved, outError))
+        return false;
+    outPath = resolved.string();
+    return true;
+}
+
 bool Scene::LoadAssets(const std::string& assetDirectory, Shader* shader, std::string* outError)
 {
     std::error_code ec;
@@ -94,7 +112,7 @@ bool Scene::LoadAssets(const std::string& assetDirectory, Shader* shader, std::s
         if (render && !render->AssetPath.empty())
         {
             fs::path resolvedPath;
-            if (!ResolveAssetPath(assetRoot, render->AssetPath, resolvedPath, outError))
+            if (!ResolveAssetPathInternal(assetRoot, render->AssetPath, resolvedPath, outError))
                 return false;
 
             const std::string cacheKey = resolvedPath.string();

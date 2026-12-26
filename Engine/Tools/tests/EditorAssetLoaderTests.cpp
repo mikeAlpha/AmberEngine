@@ -1,0 +1,154 @@
+#include "../EditorAssetLoader.h"
+
+#include <chrono>
+#include <filesystem>
+#include <iostream>
+#include <stdexcept>
+#include <thread>
+#include <unordered_map>
+
+namespace fs = std::filesystem;
+
+static void Require(bool condition, const char* message)
+{
+    if (!condition)
+        throw std::runtime_error(message);
+}
+
+static std::unordered_map<uint64_t, EditorAssetLoader::Result> Collect(
+    EditorAssetLoader& loader, size_t count)
+{
+    std::unordered_map<uint64_t, EditorAssetLoader::Result> results;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    while (results.size() < count && std::chrono::steady_clock::now() < deadline)
+    {
+        EditorAssetLoader::Result result;
+        if (loader.TryPop(result))
+            results.emplace(result.id, std::move(result));
+        else
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    Require(results.size() == count, "Timed out waiting for asset results");
+    return results;
+}
+
+int main(int argc, char** argv)
+{
+    if (argc != 2)
+    {
+        std::cerr << "Provide a new scratch directory path.\n";
+        return 2;
+    }
+
+    try
+    {
+        const fs::path scratch = argv[1];
+        Require(fs::create_directory(scratch), "Scratch directory must not already exist");
+        const fs::path sourceDir = scratch / "source";
+        const fs::path assetDir = scratch / "assets";
+        fs::create_directory(sourceDir);
+        fs::create_directory(assetDir);
+
+        GridGroundComponent grid;
+        grid.cells = { "." };
+        DMesh::CPUAsset asset;
+        std::string error;
+        Require(grid.GenerateMesh(asset, &error), "Could not generate test mesh");
+        Require(!DMeshIO::BuildColliderPieces(asset).empty(), "Test mesh has no collider");
+        Require(DMeshIO::BuildColliderPieces(asset, [] { return true; }).empty(),
+                "Collider generation did not cancel");
+        DMesh::CPUAsset cancelled;
+        Require(!grid.GenerateMesh(cancelled, &error, [] { return true; }),
+                "Grid generation did not cancel");
+        const fs::path source = sourceDir / "sample.dmesh";
+        Require(DMeshIO::SaveCPU(asset, source.string(), "", &error), "Could not save test mesh");
+        fs::copy_file(source, assetDir / "existing.dmesh");
+        const fs::path bareSource = sourceDir / "bare.dmesh";
+        fs::copy_file(source, bareSource);
+        Require(DMeshIO::SaveMetaXML(asset, (assetDir / "bare.dmeta.xml").string(), &error),
+                "Could not create existing metadata");
+
+        {
+            EditorAssetLoader loader;
+            EditorAssetLoader::Request request;
+            request.generation = 0;
+            request.assetDirectory = assetDir;
+            request.kind = EditorAssetLoader::Kind::Mesh;
+            request.path = "existing.dmesh";
+            request.id = 1;
+            loader.Submit(request);
+            request.path = "../source/sample.dmesh";
+            request.id = 2;
+            loader.Submit(request);
+            request.kind = EditorAssetLoader::Kind::Import;
+            request.path = source;
+            request.id = 3;
+            loader.Submit(request);
+            request.id = 4;
+            loader.Submit(request);
+            request.path = sourceDir / "missing.dmesh";
+            request.id = 5;
+            loader.Submit(request);
+            request.kind = EditorAssetLoader::Kind::Grid;
+            request.id = 6;
+            request.grid.cells = {};
+            loader.Submit(request);
+            request.kind = EditorAssetLoader::Kind::Import;
+            request.path = bareSource;
+            request.id = 9;
+            loader.Submit(request);
+            auto results = Collect(loader, 7);
+            Require(results.at(1).error.empty() && !results.at(1).colliderPieces.empty(),
+                    "Mesh loading failed");
+            Require(!results.at(2).error.empty(), "Unsafe mesh path accepted");
+            Require(results.at(3).error.empty() && results.at(4).error.empty(),
+                    "Concurrent imports failed");
+            Require(results.at(3).copied && results.at(4).copied &&
+                    results.at(3).assetPath != results.at(4).assetPath,
+                    "Concurrent imports did not reserve unique names");
+            for (uint64_t id : { 3u, 4u })
+                Require(fs::exists(DMeshIO::DefaultMetaPath(results.at(id).sourcePath)),
+                        "Imported metadata missing");
+            Require(!results.at(5).error.empty(), "Missing import did not report an error");
+            Require(!results.at(6).error.empty(), "Invalid grid did not report an error");
+            Require(results.at(9).error.empty() && results.at(9).copied &&
+                    results.at(9).assetPath != "bare.dmesh",
+                    "Import reused an existing unrelated metadata name");
+
+            request.kind = EditorAssetLoader::Kind::Grid;
+            request.id = 7;
+            request.grid.cells.assign(300, std::string(300, '.'));
+            loader.Submit(request);
+            loader.SetGeneration(1);
+            request.kind = EditorAssetLoader::Kind::Scan;
+            request.generation = 1;
+            request.id = 8;
+            loader.Submit(request);
+            auto scan = Collect(loader, 1);
+            Require(scan.count(8) && scan.at(8).error.empty() && scan.at(8).paths.size() == 4,
+                    "New generation scan failed");
+            for (uint64_t id : { 3u, 4u })
+            {
+                fs::remove(DMeshIO::DefaultMetaPath(results.at(id).sourcePath));
+                fs::remove(results.at(id).sourcePath);
+            }
+            fs::remove(results.at(9).sourcePath);
+        }
+
+        fs::remove(assetDir / "existing.dmesh");
+        fs::remove(assetDir / "bare.dmeta.xml");
+        fs::remove(DMeshIO::DefaultMetaPath(source.string()));
+        fs::remove(bareSource);
+        fs::remove(source);
+        fs::remove(sourceDir);
+        fs::remove(assetDir);
+        fs::remove(scratch);
+        std::cout << "Editor asset loader tests passed.\n";
+        return 0;
+    }
+    catch (const std::exception& exception)
+    {
+        std::cerr << "Editor asset loader tests failed: " << exception.what() << "\n";
+        return 1;
+    }
+}

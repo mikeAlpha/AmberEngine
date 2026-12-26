@@ -97,7 +97,8 @@ namespace
     }
 }
 
-bool GridGroundComponent::GenerateMesh(DMesh::CPUAsset& outAsset, std::string* outError) const
+bool GridGroundComponent::GenerateMesh(DMesh::CPUAsset& outAsset, std::string* outError,
+                                       const std::function<bool()>& cancelled) const
 {
     auto isFiniteColor = [](const glm::vec3& color) {
         return std::isfinite(color.x) && std::isfinite(color.y) && std::isfinite(color.z);
@@ -116,6 +117,8 @@ bool GridGroundComponent::GenerateMesh(DMesh::CPUAsset& outAsset, std::string* o
     const size_t width = cells.front().size();
     for (const auto& row : cells)
     {
+        if (cancelled && cancelled())
+            return false;
         if (row.size() != width)
         {
             if (outError) *outError = "Grid ground rows must all have the same width.";
@@ -150,6 +153,8 @@ bool GridGroundComponent::GenerateMesh(DMesh::CPUAsset& outAsset, std::string* o
     {
         for (int x = 0; x < static_cast<int>(width); ++x)
         {
+            if ((x % 64 == 0) && cancelled && cancelled())
+                return false;
             if (isSolid(x, z))
                 continue;
 

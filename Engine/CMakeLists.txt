@@ -73,6 +73,10 @@ target_link_libraries(Engine
         OpenGL::GL
 )
 
-install(TARGETS Engine
-    ARCHIVE DESTINATION Engine
-)
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    install(TARGETS Engine
+        ARCHIVE DESTINATION Engine
+    )
+endif()
+
+add_subdirectory(Tools)

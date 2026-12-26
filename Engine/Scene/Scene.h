@@ -56,6 +56,8 @@ public:
     bool LoadFromFile(const std::string& path, std::string* outError = nullptr);
     bool LoadAssets(const std::string& assetDirectory, Shader* shader,
                     std::string* outError = nullptr);
+    static bool ResolveAssetPath(const std::string& assetDirectory, const std::string& assetName,
+                                 std::string& outPath, std::string* outError = nullptr);
 
     bool DestroyObject(const SceneObject* object)
     {

@@ -4,11 +4,15 @@
 #include "Scene/Scene.h"
 
 #include <filesystem>
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 class Application;
+class EditorAssetLoader;
 class SceneObject;
 class Shader;
 
@@ -43,6 +47,7 @@ public:
     ~LevelEditorLayer() override;
 
     void OnAttach() override;
+    void OnDetach() override;
     void OnUpdate(float dt) override;
     void OnImGuiRender() override;
 
@@ -51,12 +56,17 @@ private:
     bool RefreshMeshAssets(std::string* outError);
     bool LoadScene(const std::filesystem::path& scenePath, std::string* outError);
     bool SaveScene();
+    bool AddSelectedComponent(const std::string& type);
+    bool ReloadSceneAssets();
+    void ProcessAssetResult();
+    void QueueImport(const std::filesystem::path& source);
     void ImportMeshFile();
     bool AddMeshToScene(const std::filesystem::path& assetPath);
     void RemoveSelectedObject();
     void FrameScene();
     void HandleViewportMouse();
     void DrawTransformGizmo();
+    void RenderColliders();
     bool TryBeginGizmoDrag(const glm::vec2& mousePosition);
     bool UpdateGizmoDrag(const glm::vec2& mousePosition);
     SceneObject* PickSceneObject(const glm::vec2& mousePosition) const;
@@ -80,11 +90,31 @@ private:
     size_t m_SelectedSceneIndex = 0;
     size_t m_SelectedMeshAssetIndex = 0;
     Scene m_Scene;
+    std::unique_ptr<EditorAssetLoader> m_AssetLoader;
+    std::unordered_map<std::string, std::unique_ptr<DMeshModel>> m_MeshModels;
+    std::unordered_map<SceneObject*, std::unique_ptr<DMeshModel>> m_GridModels;
+    std::unordered_map<std::string, uint64_t> m_MeshRequests;
+    std::unordered_map<SceneObject*, uint64_t> m_GridRequests;
+    std::unordered_map<uint64_t, SceneObject*> m_GridTargets;
+    std::unordered_set<uint64_t> m_PendingRequests;
+    std::unordered_set<uint64_t> m_ImportRequests;
+    std::vector<std::string> m_AssetErrors;
+    uint64_t m_SceneGeneration = 0;
+    uint64_t m_NextAssetRequest = 0;
+    uint64_t m_ScanRequest = 0;
+    bool m_FrameWhenLoaded = false;
     SceneObject* m_SelectedObject = nullptr;
+    std::string m_SelectedComponentType;
+    Component* m_GridEditorComponent = nullptr;
+    std::vector<char> m_GridEditorBuffer;
     std::unique_ptr<Shader> m_WorldShader;
+    std::unique_ptr<Shader> m_ColliderShader;
     std::string m_Status;
     bool m_SceneLoaded = false;
     bool m_Dirty = false;
+    bool m_ShowColliders = true;
+    unsigned int m_ColliderVAO = 0;
+    unsigned int m_ColliderVBO = 0;
     float m_CameraYaw = 0.72f;
     float m_CameraPitch = 0.48f;
     float m_CameraDistance = 95.0f;

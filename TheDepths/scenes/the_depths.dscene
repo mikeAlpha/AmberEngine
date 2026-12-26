@@ -3,51 +3,51 @@
   <Objects>
     <Object name="collider-0" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-33 0 -33" max="-27 4.19999981 -27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-33 0 -33" max="-27 4.19999981 -27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-1" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-27 0 -33" max="-21 4.19999981 -27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-27 0 -33" max="-21 4.19999981 -27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-2" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-21 0 -33" max="-15 4.19999981 -27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-21 0 -33" max="-15 4.19999981 -27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-3" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-15 0 -33" max="-9 4.19999981 -27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-15 0 -33" max="-9 4.19999981 -27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-4" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-9 0 -33" max="-3 4.19999981 -27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-9 0 -33" max="-3 4.19999981 -27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-5" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-3 0 -33" max="3 4.19999981 -27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-3 0 -33" max="3 4.19999981 -27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-6" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="3 0 -33" max="9 4.19999981 -27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="3 0 -33" max="9 4.19999981 -27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-7" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="9 0 -33" max="15 4.19999981 -27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="9 0 -33" max="15 4.19999981 -27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-8" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="15 0 -33" max="21 4.19999981 -27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="15 0 -33" max="21 4.19999981 -27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-9" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="21 0 -33" max="27 4.19999981 -27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="21 0 -33" max="27 4.19999981 -27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-10" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="27 0 -33" max="33 4.19999981 -27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="27 0 -33" max="33 4.19999981 -27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-11" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-33 0 -27" max="-27 4.19999981 -21" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-33 0 -27" max="-27 4.19999981 -21" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="ore-0" visible="true">
       <Component type="Transform" position="-24 0 -24" rotation="0 2.5830884 0" scale="1.14999998 1.14999998 1.14999998" />
@@ -90,39 +90,39 @@
     </Object>
     <Object name="collider-12" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="27 0 -27" max="33 4.19999981 -21" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="27 0 -27" max="33 4.19999981 -21" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-13" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-33 0 -21" max="-27 4.19999981 -15" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-33 0 -21" max="-27 4.19999981 -15" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-14" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-21 0 -21" max="-15 4.19999981 -15" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-21 0 -21" max="-15 4.19999981 -15" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-15" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-9 0 -21" max="-3 4.19999981 -15" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-9 0 -21" max="-3 4.19999981 -15" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-16" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-3 0 -21" max="3 4.19999981 -15" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-3 0 -21" max="3 4.19999981 -15" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-17" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="3 0 -21" max="9 4.19999981 -15" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="3 0 -21" max="9 4.19999981 -15" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-18" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="15 0 -21" max="21 4.19999981 -15" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="15 0 -21" max="21 4.19999981 -15" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-19" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="27 0 -21" max="33 4.19999981 -15" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="27 0 -21" max="33 4.19999981 -15" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-20" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-33 0 -15" max="-27 4.19999981 -9" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-33 0 -15" max="-27 4.19999981 -9" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="ore-3" visible="true">
       <Component type="Transform" position="-24 0 -12" rotation="0 5.75958872 0" scale="1.04999995 1.04999995 1.04999995" />
@@ -135,23 +135,23 @@
     </Object>
     <Object name="collider-21" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-21 0 -15" max="-15 4.19999981 -9" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-21 0 -15" max="-15 4.19999981 -9" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-22" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-1.75 0 -10.4499998" max="1.75 3.29999995 -10.0500002" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="true" />
+      <Component type="MineCollider" min="-1.75 0 -10.4499998" max="1.75 3.29999995 -10.0500002" shape="aabb" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="true" />
     </Object>
     <Object name="collider-23" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-1.91999996 0 -13.9200001" max="-1.64999998 3.5999999 -10.1499996" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-1.91999996 0 -13.9200001" max="-1.64999998 3.5999999 -10.1499996" shape="aabb" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-24" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="1.64999998 0 -13.9200001" max="1.91999996 3.5999999 -10.1499996" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="1.64999998 0 -13.9200001" max="1.91999996 3.5999999 -10.1499996" shape="aabb" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-25" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-1.85000002 0 -13.9200001" max="1.85000002 3.5999999 -13.6499996" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-1.85000002 0 -13.9200001" max="1.85000002 3.5999999 -13.6499996" shape="aabb" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="light-5" visible="true">
       <Component type="Transform" position="0 3.1500001 -12" rotation="0 0 0" scale="1 1 1" />
@@ -159,39 +159,31 @@
     </Object>
     <Object name="collider-26" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="15 0 -15" max="21 4.19999981 -9" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="15 0 -15" max="21 4.19999981 -9" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-27" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="27 0 -15" max="33 4.19999981 -9" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="27 0 -15" max="33 4.19999981 -9" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-28" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-33 0 -9" max="-27 4.19999981 -3" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-33 0 -9" max="-27 4.19999981 -3" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-29" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-21 0 -9" max="-15 4.19999981 -3" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-21 0 -9" max="-15 4.19999981 -3" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-30" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-9 0 -9" max="-3 4.19999981 -3" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
-    </Object>
-    <Object name="prop-2" visible="true">
-      <Component type="Transform" position="0 0 -6" rotation="0 0 0" scale="1 1 1" />
-      <Component type="Render" asset="mine_rail.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
-    </Object>
-    <Object name="prop-3" visible="true">
-      <Component type="Transform" position="0 0 -3.79999995" rotation="0 0 0" scale="1 1 1" />
-      <Component type="Render" asset="support_pillar.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
+      <Component type="MineCollider" min="-9 0 -9" max="-3 4.19999981 -3" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-31" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="3 0 -9" max="9 4.19999981 -3" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="3 0 -9" max="9 4.19999981 -3" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-32" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="15 0 -9" max="21 4.19999981 -3" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="15 0 -9" max="21 4.19999981 -3" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="ore-4" visible="true">
       <Component type="Transform" position="24 0 -6" rotation="0 2.74016809 0" scale="1.04999995 1.04999995 1.04999995" />
@@ -204,11 +196,11 @@
     </Object>
     <Object name="collider-33" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="27 0 -9" max="33 4.19999981 -3" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="27 0 -9" max="33 4.19999981 -3" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-34" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-33 0 -3" max="-27 4.19999981 3" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-33 0 -3" max="-27 4.19999981 3" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="prop-4" visible="true">
       <Component type="Transform" position="-18 4.19999981 0" rotation="0 0 0" scale="1 1 1" />
@@ -221,10 +213,6 @@
     <Object name="light-7" visible="true">
       <Component type="Transform" position="-18 3.3499999 0" rotation="0 0 0" scale="1 1 1" />
       <Component type="MineLight" color="1 0.680000007 0.300000012" radius="14.5" baseIntensity="1.04999995" flickers="false" phase="41" />
-    </Object>
-    <Object name="prop-6" visible="true">
-      <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="Render" asset="mine_rail.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
     </Object>
     <Object name="prop-7" visible="true">
       <Component type="Transform" position="18 4.19999981 0" rotation="0 0 0" scale="1 1 1" />
@@ -240,23 +228,19 @@
     </Object>
     <Object name="collider-35" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="27 0 -3" max="33 4.19999981 3" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="27 0 -3" max="33 4.19999981 3" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-36" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-33 0 3" max="-27 4.19999981 9" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-33 0 3" max="-27 4.19999981 9" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-37" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-21 0 3" max="-15 4.19999981 9" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-21 0 3" max="-15 4.19999981 9" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-38" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-15 0 3" max="-9 4.19999981 9" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
-    </Object>
-    <Object name="prop-9" visible="true">
-      <Component type="Transform" position="0 0 6" rotation="0 0 0" scale="1 1 1" />
-      <Component type="Render" asset="mine_rail.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
+      <Component type="MineCollider" min="-15 0 3" max="-9 4.19999981 9" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="prop-10" visible="true">
       <Component type="Transform" position="0 0 6" rotation="0 0 0" scale="1 1 1" />
@@ -264,41 +248,37 @@
     </Object>
     <Object name="collider-39" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="9 0 3" max="15 4.19999981 9" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="9 0 3" max="15 4.19999981 9" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-40" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="15 0 3" max="21 4.19999981 9" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="15 0 3" max="21 4.19999981 9" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-41" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="27 0 3" max="33 4.19999981 9" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="27 0 3" max="33 4.19999981 9" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-42" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-33 0 9" max="-27 4.19999981 15" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-33 0 9" max="-27 4.19999981 15" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="prop-11" visible="true">
       <Component type="Transform" position="-25.7000008 0 13.5" rotation="0 0.800000012 0" scale="1.10000002 1.25 1.10000002" />
       <Component type="Render" asset="stalagmite.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
-      <Component type="MineCollider" min="-26.3000011 0 12.8999996" max="-25.1000004 1.79999995 14.1000004" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-26.3000011 0 12.8999996" max="-25.1000004 1.79999995 14.1000004" shape="meshFootprint" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-43" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-21 0 9" max="-15 4.19999981 15" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
-    </Object>
-    <Object name="prop-12" visible="true">
-      <Component type="Transform" position="0 0 12" rotation="0 0 0" scale="1 1 1" />
-      <Component type="Render" asset="mine_rail.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
+      <Component type="MineCollider" min="-21 0 9" max="-15 4.19999981 15" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-44" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="15 0 9" max="21 4.19999981 15" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="15 0 9" max="21 4.19999981 15" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="prop-13" visible="true">
       <Component type="Transform" position="25.6000004 0 10.6999998" rotation="0 0.349999994 0" scale="1 1 1" />
       <Component type="Render" asset="mine_crate.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
-      <Component type="MineCollider" min="24.2000008 0 10.1999998" max="26.1499996 1 11.3499994" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="24.2000008 0 10.1999998" max="26.1499996 1 11.3499994" shape="meshFootprint" blocksPlayer="true" blocksLineOfSight="false" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="prop-14" visible="true">
       <Component type="Transform" position="24.6499996 0 10.9499998" rotation="0 -0.25 0" scale="0.879999995 0.879999995 0.879999995" />
@@ -306,11 +286,11 @@
     </Object>
     <Object name="collider-45" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="27 0 9" max="33 4.19999981 15" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="27 0 9" max="33 4.19999981 15" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-46" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-33 0 15" max="-27 4.19999981 21" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-33 0 15" max="-27 4.19999981 21" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="ore-5" visible="true">
       <Component type="Transform" position="-24 0 18" rotation="0 1.1344645 0" scale="1.04999995 1.04999995 1.04999995" />
@@ -323,7 +303,7 @@
     </Object>
     <Object name="collider-47" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-21 0 15" max="-15 4.19999981 21" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-21 0 15" max="-15 4.19999981 21" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="prop-15" visible="true">
       <Component type="Transform" position="-12 4.19999981 18" rotation="0 0 0" scale="1 1 1" />
@@ -351,19 +331,19 @@
     </Object>
     <Object name="collider-48" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="15 0 15" max="21 4.19999981 21" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="15 0 15" max="21 4.19999981 21" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-49" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="27 0 15" max="33 4.19999981 21" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="27 0 15" max="33 4.19999981 21" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-50" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-33 0 21" max="-27 4.19999981 27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-33 0 21" max="-27 4.19999981 27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-51" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-9 0 21" max="-3 4.19999981 27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-9 0 21" max="-3 4.19999981 27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="ore-6" visible="true">
       <Component type="Transform" position="0 0 24" rotation="0 0.418879211 0" scale="1.04999995 1.04999995 1.04999995" />
@@ -376,7 +356,7 @@
     </Object>
     <Object name="collider-52" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="3 0 21" max="9 4.19999981 27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="3 0 21" max="9 4.19999981 27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="ore-7" visible="true">
       <Component type="Transform" position="24 0 24" rotation="0 4.39823151 0" scale="1.14999998 1.14999998 1.14999998" />
@@ -389,51 +369,51 @@
     </Object>
     <Object name="collider-53" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="27 0 21" max="33 4.19999981 27" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="27 0 21" max="33 4.19999981 27" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-54" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-33 0 27" max="-27 4.19999981 33" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-33 0 27" max="-27 4.19999981 33" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-55" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-27 0 27" max="-21 4.19999981 33" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-27 0 27" max="-21 4.19999981 33" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-56" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-21 0 27" max="-15 4.19999981 33" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-21 0 27" max="-15 4.19999981 33" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-57" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-15 0 27" max="-9 4.19999981 33" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-15 0 27" max="-9 4.19999981 33" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-58" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-9 0 27" max="-3 4.19999981 33" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-9 0 27" max="-3 4.19999981 33" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-59" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="-3 0 27" max="3 4.19999981 33" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="-3 0 27" max="3 4.19999981 33" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-60" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="3 0 27" max="9 4.19999981 33" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="3 0 27" max="9 4.19999981 33" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-61" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="9 0 27" max="15 4.19999981 33" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="9 0 27" max="15 4.19999981 33" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-62" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="15 0 27" max="21 4.19999981 33" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="15 0 27" max="21 4.19999981 33" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-63" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="21 0 27" max="27 4.19999981 33" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="21 0 27" max="27 4.19999981 33" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="collider-64" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="MineCollider" min="27 0 27" max="33 4.19999981 33" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
+      <Component type="MineCollider" min="27 0 27" max="33 4.19999981 33" shape="aabb" blocksPlayer="true" blocksLineOfSight="true" onlyWhenElevatorDoorClosed="false" />
     </Object>
     <Object name="prop-19" visible="true">
       <Component type="Transform" position="-24 0 -6" rotation="0 0 0" scale="1 1 1" />
@@ -443,24 +423,8 @@
       <Component type="Transform" position="24 0 -6" rotation="0 0 0" scale="1 1 1" />
       <Component type="Render" asset="support_pillar.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
     </Object>
-    <Object name="cave-shell" visible="true">
-      <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="GridGround" tileSize="6" wallHeight="4.19999981" seed="9001" floorColor="0.140000001 0.135000005 0.155000001" ceilingColor="0.109999999 0.104999997 0.125" wallColor="0.209999993 0.189999998 0.204999998">###########
-#K..L..G.K#
-#.#.###.#.#
-#G#..E..#.#
-#.#.#P#.#G#
-#.L..R..L.#
-#.##.R.##.#
-#S#..R..#B#
-#G#L...L#C#
-#...#G#..K#
-###########
-</Component>
-      <Component type="Render" asset="" useDMeshEmissive="false" renderInScene="true" diffuse="1 1 1" />
-    </Object>
     <Object name="elevator-cage" visible="true">
-      <Component type="Transform" position="0 0 -12" rotation="0 0 0" scale="1 1 1" />
+      <Component type="Transform" position="0.258770674 0 -5.19460869" rotation="0 0 0" scale="0.697676361 0.697676361 0.697676361" />
       <Component type="Render" asset="elevator_cage.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
     </Object>
     <Object name="elevator-door" visible="true">
@@ -470,6 +434,32 @@
     <Object name="pickaxe-viewmodel" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="0.680000007 0.680000007 0.680000007" />
       <Component type="Render" asset="pickaxe_2.dmesh" useDMeshEmissive="true" renderInScene="false" diffuse="1 1 1" />
+    </Object>
+    <Object name="minecart (2)" visible="true">
+      <Component type="Transform" position="3.79387951 0 4.20340633" rotation="0 0 0" scale="1 1 1" />
+      <Component type="Render" asset="minecart (2).dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
+    </Object>
+    <Object name="minecart (3)" visible="true">
+      <Component type="Transform" position="-2.53323269 0 0" rotation="0 0 0" scale="1 1 1" />
+      <Component type="Render" asset="minecart (3).dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
+    </Object>
+    <Object name="mine_rail" visible="true">
+      <Component type="Transform" position="4.42252254 0 0" rotation="0 0 0" scale="1 1 1" />
+      <Component type="Render" asset="mine_rail.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
+      <Component type="Collider" min="-0.850000024 -0.00500000082 -3" max="0.850000024 0.145000011 3" shape="meshFootprint" blocksPlayer="true" blocksLineOfSight="true" />
+    </Object>
+    <Object name="scene_test" visible="true">
+      <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
+      <Component type="Render" asset="scene_test.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
+      <Component type="Collider" min="-13.7427206 -1.29057765 -9.47859955" max="17.5381222 3.68299055 17.7883778" shape="meshFootprint" blocksPlayer="true" blocksLineOfSight="true" />
+      <Component type="Navigation" walkable="true" />
+    </Object>
+    <Object name="player" visible="true">
+      <Component type="Transform" position="0 0 0.664152622" rotation="0 0 0" scale="1 1 1" />
+    </Object>
+    <Object name="creature" visible="true">
+      <Component type="Transform" position="14.0116711 0.151720583 5.5127573" rotation="0 0 0" scale="1 1 1" />
+      <Component type="Render" asset="creature.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="1 1 1" />
     </Object>
   </Objects>
 </Scene>

@@ -40,13 +40,17 @@ private:
     void UpdateMining(float dt);
     void UpdateElevator(float dt);
     void UpdateParticles(float dt);
+#if defined(AMBER_DEBUG_TOOLS)
     void UpdateInspector(float dt);
+#endif
 
     void RenderWorld();
+#if defined(AMBER_DEBUG_TOOLS)
     void RenderInspector();
     void RenderDebugLines(const glm::mat4& vp, const std::vector<glm::vec3>& lines, const glm::vec4& color);
     void PushAABBWire(std::vector<glm::vec3>& lines, const glm::vec3& mn, const glm::vec3& mx) const;
     void PushCrossMarker(std::vector<glm::vec3>& lines, const glm::vec3& p, float size) const;
+#endif
     void UploadPointLights(float timeSec);
 
     glm::vec3 GetCameraPos() const;
@@ -63,8 +67,10 @@ private:
     std::string m_AssetsDir;
     std::unique_ptr<Shader> m_WorldShader;
     std::unique_ptr<Shader> m_LineShader;
+#if defined(AMBER_DEBUG_TOOLS)
     unsigned int m_LineVAO = 0;
     unsigned int m_LineVBO = 0;
+#endif
     unsigned int m_ParticleVAO = 0;
     unsigned int m_ParticleVBO = 0;
 
@@ -95,7 +101,7 @@ private:
     float m_LastNoiseTimer = 0.0f;
     float m_HeartbeatTimer = 0.0f;
 
-    // F2 Asset Pipeline Inspector Mode
+#if defined(AMBER_DEBUG_TOOLS)
     bool m_InspectorMode = false;
     int m_InspectorIndex = 0;
     float m_InspectorYaw = 0.55f;
@@ -106,4 +112,5 @@ private:
     bool m_InspectorShowSockets = true;
     bool m_InspectorAutoSpin = true;
     std::vector<std::pair<std::string, DMeshModel*>> m_InspectorModels;
+#endif
 };
