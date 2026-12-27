@@ -2,6 +2,7 @@ file(GLOB_RECURSE ENGINE_SOURCES
     Assets/*.cpp
     Core/*.cpp
     Platform/*.cpp
+    Physics/*.cpp
     Renderer/*.cpp
     Scene/*.cpp
 )
@@ -10,6 +11,7 @@ file(GLOB_RECURSE ENGINE_HEADERS
     Assets/*.h
     Core/*.h
     Platform/*.h
+    Physics/*.h
     Renderer/*.h
     Scene/*.h
 )

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scene version="1" name="World 4000">
+  <Objects>
+    <Object name="terrain" visible="true">
+      <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
+      <Component type="Terrain" size="4000" subdivisions="64" chunks="20" viewDistance="192" height="22" frequency="0.063000001" climb="0" mountains="true" roadWidth="8" snowLine="0.600000024" erosion="0.349999994" seed="42" trees="500" vegetation="744" />
+      <Component type="TerrainCollider" blocksPlayer="true" blocksLineOfSight="true" />
+      <Component type="Navigation" walkable="true" />
+      <Component type="Render" asset="" useDMeshEmissive="false" renderInScene="true" diffuse="1 1 1" />
+    </Object>
+    <Object name="player" visible="true">
+      <Component type="Transform" position="12 15.4101 70" rotation="0 0 0" scale="1 1 1" />
+    </Object>
+    <Object name="exit" visible="true">
+      <Component type="Transform" position="10 10.4231997 10" rotation="0 0 0" scale="0.5 3 0.5" />
+      <Component type="Render" asset="greybox_cube.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="0.25 0.800000012 0.449999988" />
+    </Object>
+  </Objects>
+</Scene>

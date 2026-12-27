@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="greybox_cube" mesh="greybox_cube.dmesh" category="prop" author="dmesh_compiler" />
+  <Stats vertices="24" triangles="12" submeshes="1" sockets="0" />
+  <Bounds min="-0.500 -0.500 -0.500" max="0.500 0.500 0.500" />
+  <Physics solid="true" collider="aabb" tag="solid" />
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0" />
+  <Materials />
+  <Sockets />
+</DepthsAsset>

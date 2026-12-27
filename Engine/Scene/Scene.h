@@ -4,13 +4,16 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <unordered_map>
 
 #include "SceneObject.h"
 #include "Components/TransformComponent.h"
 #include "Components/RenderComponent.h"
 #include "Components/GridGroundComponent.h"
+#include "Components/TerrainComponent.h"
 #include "Renderer/Renderer.h"
 #include "Assets/DMeshLoader.h"
+#include "TerrainVegetation.h"
 
 class SceneSerializer;
 class Shader;
@@ -48,6 +51,7 @@ public:
 
     void Clear()
     {
+        m_TerrainVisuals.clear();
         m_Objects.clear();
         m_RuntimeModels.clear();
     }
@@ -55,7 +59,7 @@ public:
     bool SaveToFile(const std::string& path, std::string* outError = nullptr) const;
     bool LoadFromFile(const std::string& path, std::string* outError = nullptr);
     bool LoadAssets(const std::string& assetDirectory, Shader* shader,
-                    std::string* outError = nullptr);
+                    std::string* outError = nullptr, bool streamedTerrain = false);
     static bool ResolveAssetPath(const std::string& assetDirectory, const std::string& assetName,
                                  std::string& outPath, std::string* outError = nullptr);
 
@@ -65,6 +69,7 @@ public:
         {
             if (it->get() == object)
             {
+                m_TerrainVisuals.erase(object);
                 m_Objects.erase(it);
                 return true;
             }
@@ -107,6 +112,9 @@ public:
                 render->ShaderPtr->SetVector3("uDiffuse", render->Diffuse);
                 render->ShaderPtr->SetFloat("uDamageFlash", render->DamageFlash);
                 render->DMeshPtr->Draw(*render->ShaderPtr, render->UseDMeshEmissive);
+                const auto terrain = m_TerrainVisuals.find(obj.get());
+                if (terrain != m_TerrainVisuals.end())
+                    terrain->second->renderer.Draw(*render->ShaderPtr, terrain->second->batch);
             }
             else if (render->MeshPtr)
             {
@@ -132,6 +140,12 @@ public:
     }
 
 private:
+    struct TerrainVisual
+    {
+        TerrainVegetation renderer;
+        TerrainVegetationBatch batch;
+    };
+    std::unordered_map<const SceneObject*, std::unique_ptr<TerrainVisual>> m_TerrainVisuals;
     std::vector<std::unique_ptr<DMeshModel>> m_RuntimeModels;
     std::vector<std::unique_ptr<SceneObject>> m_Objects;
 };

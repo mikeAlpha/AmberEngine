@@ -74,6 +74,13 @@ public:
     bool blocksPlayer = true;
     bool blocksLineOfSight = false;
 
+    // The base implementation tests bounds; mesh-footprint callers must test their mesh.
+    virtual bool IntersectsRay(const glm::vec3& origin, const glm::vec3& direction,
+                               float maxDistance, float& outDistance) const
+    {
+        return bounds.IntersectsRay(origin, direction, maxDistance, outDistance);
+    }
+
     const char* SerializationType() const override { return "Collider"; }
 
     bool Serialize(XmlNode& node) const override

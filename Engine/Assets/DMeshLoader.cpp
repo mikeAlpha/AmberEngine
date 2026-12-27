@@ -404,6 +404,30 @@ void DMeshModel::DrawAll() const
     glBindVertexArray(0);
 }
 
+void DMeshModel::DrawInstanced(const Shader& shader, unsigned int offsets, size_t count) const
+{
+    if (!m_VAO || !offsets || count == 0) return;
+    shader.SetInt("uInstanced", 1);
+    glBindVertexArray(m_VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, offsets);
+    glEnableVertexAttribArray(4);
+    glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
+    glVertexAttribDivisor(4, 1);
+    for (const auto& sm : m_Submeshes)
+    {
+        const void* offset = reinterpret_cast<const void*>(static_cast<uintptr_t>(sm.indexOffset) * sizeof(uint32_t));
+        glDrawElementsInstanced(GL_TRIANGLES, static_cast<GLsizei>(sm.indexCount),
+                                GL_UNSIGNED_INT, offset, static_cast<GLsizei>(count));
+    }
+    glVertexAttribDivisor(4, 0);
+    glDisableVertexAttribArray(4);
+    glBindBuffer(GL_ARRAY_BUFFER, m_VBO);
+    glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, sizeof(DMesh::PackedVertex), nullptr);
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    shader.SetInt("uInstanced", 0);
+}
+
 const DMesh::SocketMeta* DMeshModel::FindSocket(const std::string& name) const
 {
     for (const auto& s : m_Sockets)

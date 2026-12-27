@@ -6,12 +6,14 @@
 #include "Core/Input.h"
 #include "Platform/Window.h"
 #include "Physics/ColliderComponent.h"
+#include "Physics/TerrainColliderComponent.h"
 #include "Renderer/BuiltinShaders.h"
 #include "Renderer/Shader.h"
 #include "Scene/Components/GridGroundComponent.h"
 #include "Scene/Components/RenderComponent.h"
 #include "Scene/Components/TransformComponent.h"
 #include "Scene/SceneSerializer.h"
+#include "Scene/TerrainChunkStreamer.h"
 
 #include <GLFW/glfw3.h>
 #include <glad/glad.h>
@@ -20,11 +22,13 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <limits>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 #include <system_error>
 
 #ifdef _WIN32
@@ -196,6 +200,7 @@ void LevelEditorLayer::OnAttach()
 void LevelEditorLayer::OnDetach()
 {
     m_AssetLoader.reset();
+    m_TerrainStreamers.clear();
     m_Scene.Clear();
     m_GridModels.clear();
     m_MeshModels.clear();
@@ -304,13 +309,19 @@ bool LevelEditorLayer::LoadScene(const std::filesystem::path& scenePath, std::st
     {
         const auto* render = object->GetComponent<RenderComponent>();
         const auto* grid = object->GetComponent<GridGroundComponent>();
-        if (grid && render && !render->AssetPath.empty())
+        const auto* terrain = object->GetComponent<TerrainComponent>();
+        if ((grid && terrain) || ((grid || terrain) && render && !render->AssetPath.empty()))
         {
             if (outError) *outError = "Object '" + object->Name +
-                                      "' cannot use both a render asset and generated GridGround geometry.";
+                                      "' cannot combine generated geometry with another mesh.";
             return false;
         }
         const auto* collider = object->GetComponent<ColliderComponent>();
+        if (const auto* terrainCollider = dynamic_cast<const TerrainColliderComponent*>(collider))
+        {
+            if (!terrainCollider->Validate(outError))
+                return false;
+        }
         if (collider && collider->shape == ColliderShape::MeshFootprint && !grid &&
             (!render || render->AssetPath.empty()))
         {
@@ -329,6 +340,7 @@ bool LevelEditorLayer::LoadScene(const std::filesystem::path& scenePath, std::st
     m_GridTargets.clear();
     m_AssetErrors.clear();
     m_ScanRequest = 0;
+    m_TerrainStreamers.clear();
     m_Scene = std::move(loaded);
     m_GridModels.clear();
     m_MeshModels.clear();
@@ -381,10 +393,43 @@ bool LevelEditorLayer::ReloadSceneAssets()
         return false;
     }
 
+    m_TerrainStreamers.clear();
     for (const auto& object : m_Scene.GetObjects())
     {
         auto* render = object->GetComponent<RenderComponent>();
         const auto* grid = object->GetComponent<GridGroundComponent>();
+        const auto* terrain = object->GetComponent<TerrainComponent>();
+        if (terrain)
+        {
+            if (!render)
+                render = &object->AddComponent<RenderComponent>();
+            render->ShaderPtr = m_WorldShader.get();
+            render->UseDMeshEmissive = false;
+            render->DMeshPtr = nullptr;
+            m_GridModels.erase(object.get());
+            m_GridRequests.erase(object.get());
+            try
+            {
+                m_TerrainStreamers.emplace(object.get(), std::make_unique<TerrainChunkStreamer>(
+                    *terrain, object->GetComponent<TransformComponent>()->GetTransform(),
+                    std::vector<AABB>{}, false));
+            }
+            catch (const std::invalid_argument& error)
+            {
+                m_Status = error.what();
+                m_AssetErrors.push_back(m_Status);
+                std::cerr << "[LevelEditor] " << m_Status << '\n';
+                return false;
+            }
+            catch (const std::system_error& error)
+            {
+                m_Status = std::string("Could not start terrain worker: ") + error.what();
+                m_AssetErrors.push_back(m_Status);
+                std::cerr << "[LevelEditor] " << m_Status << '\n';
+                return false;
+            }
+            continue;
+        }
         if (grid)
         {
             if (!render)
@@ -471,7 +516,8 @@ void LevelEditorLayer::ProcessAssetResult()
         m_ImportRequests.erase(result.id);
 
     SceneObject* gridObject = nullptr;
-    if (result.kind == EditorAssetLoader::Kind::Grid)
+    if (result.kind == EditorAssetLoader::Kind::Grid ||
+        result.kind == EditorAssetLoader::Kind::Terrain)
     {
         const auto target = m_GridTargets.find(result.id);
         if (target == m_GridTargets.end())
@@ -482,7 +528,8 @@ void LevelEditorLayer::ProcessAssetResult()
         if (latest == m_GridRequests.end() || latest->second != result.id)
             return;
         m_GridRequests.erase(latest);
-        if (!gridObject->GetComponent<GridGroundComponent>())
+        if ((result.kind == EditorAssetLoader::Kind::Grid && !gridObject->GetComponent<GridGroundComponent>()) ||
+            (result.kind == EditorAssetLoader::Kind::Terrain && !gridObject->GetComponent<TerrainComponent>()))
             return;
     }
     if (result.kind == EditorAssetLoader::Kind::Mesh)
@@ -525,7 +572,7 @@ void LevelEditorLayer::ProcessAssetResult()
     }
 
     DMeshModel* model = nullptr;
-    if (result.kind != EditorAssetLoader::Kind::Grid)
+    if (result.kind != EditorAssetLoader::Kind::Grid && result.kind != EditorAssetLoader::Kind::Terrain)
     {
         const auto cached = m_MeshModels.find(result.assetPath);
         if (cached != m_MeshModels.end())
@@ -600,6 +647,7 @@ void LevelEditorLayer::ProcessAssetResult()
         {
             auto* render = object->GetComponent<RenderComponent>();
             if (render && !object->GetComponent<GridGroundComponent>() &&
+                !object->GetComponent<TerrainComponent>() &&
                 std::filesystem::path(render->AssetPath).generic_string() == result.assetPath)
                 render->DMeshPtr = model;
         }
@@ -623,12 +671,20 @@ bool LevelEditorLayer::AddSelectedComponent(const std::string& type)
     if (!m_SelectedObject)
         return false;
 
-    if (type == "GridGround")
+    if (type == "TerrainCollider" && !m_SelectedObject->GetComponent<TerrainComponent>())
+    {
+        m_Status = "Add a Terrain component before adding a TerrainCollider.";
+        return false;
+    }
+
+    if (type == "GridGround" || type == "Terrain")
     {
         const auto* render = m_SelectedObject->GetComponent<RenderComponent>();
-        if (render && !render->AssetPath.empty())
+        if ((render && !render->AssetPath.empty()) ||
+            m_SelectedObject->GetComponent<GridGroundComponent>() ||
+            m_SelectedObject->GetComponent<TerrainComponent>())
         {
-            m_Status = "Remove the Render asset before adding generated GridGround geometry.";
+            m_Status = "Remove the existing mesh before adding generated geometry.";
             return false;
         }
     }
@@ -669,7 +725,7 @@ bool LevelEditorLayer::AddSelectedComponent(const std::string& type)
     m_SelectedObject->AddComponentInstance(std::move(component));
     m_Dirty = true;
     m_Status = "Added " + type + " component.";
-    if (type == "GridGround")
+    if (type == "GridGround" || type == "Terrain")
     {
         m_GridEditorComponent = nullptr;
         m_GridEditorBuffer.clear();
@@ -747,6 +803,7 @@ void LevelEditorLayer::RemoveSelectedObject()
     }
     m_GridRequests.erase(removed);
     m_GridModels.erase(removed);
+    m_TerrainStreamers.erase(removed);
     m_SelectedObject = nullptr;
     m_GridEditorComponent = nullptr;
     m_GridEditorBuffer.clear();
@@ -772,6 +829,31 @@ void LevelEditorLayer::FrameScene()
         const auto* transform = object->GetComponent<TransformComponent>();
         if (!transform)
             continue;
+
+        const auto* terrain = object->GetComponent<TerrainComponent>();
+        if (terrain &&
+            glm::all(glm::greaterThan(glm::abs(transform->Scale), glm::vec3(0.00001f))))
+        {
+            const glm::mat4 model = transform->GetTransform();
+            glm::vec3 focus(0);
+            const auto* player = m_Scene.FindObject("player");
+            if (player && player->GetComponent<TransformComponent>())
+                focus = glm::vec3(glm::inverse(model) *
+                    glm::vec4(player->GetComponent<TransformComponent>()->Position, 1));
+            const float half = terrain->size * 0.5f;
+            const float extent = terrain->chunks > 1 ? 25.0f : half;
+            for (float dx : {-extent, extent})
+                for (float dz : {-extent, extent})
+                {
+                    const float x = glm::clamp(focus.x + dx, -half, half);
+                    const float z = glm::clamp(focus.z + dz, -half, half);
+                    float height;
+                    glm::vec3 normal;
+                    if (terrain->Sample(x, z, height, normal))
+                        includePoint(glm::vec3(model * glm::vec4(x, height, z, 1)));
+                }
+            continue;
+        }
 
         const auto* render = object->GetComponent<RenderComponent>();
         if (!render || !render->DMeshPtr)
@@ -1097,7 +1179,15 @@ SceneObject* LevelEditorLayer::PickSceneObject(const glm::vec2& mousePosition) c
             continue;
 
         const auto* render = object->GetComponent<RenderComponent>();
-        if (object->Visible && render && render->RenderInScene && render->DMeshPtr &&
+        std::vector<const DMeshModel*> models;
+        if (render && render->DMeshPtr)
+            models.push_back(render->DMeshPtr);
+        const auto streamer = m_TerrainStreamers.find(object.get());
+        if (streamer != m_TerrainStreamers.end())
+            for (const auto& entry : streamer->second->Chunks())
+                if (entry.second.model)
+                    models.push_back(entry.second.model.get());
+        if (object->Visible && render && render->RenderInScene &&
             glm::all(glm::greaterThan(glm::abs(transform->Scale), glm::vec3(0.00001f))))
         {
             const glm::mat4 inverseModel = glm::inverse(transform->GetTransform());
@@ -1105,38 +1195,41 @@ SceneObject* LevelEditorLayer::PickSceneObject(const glm::vec2& mousePosition) c
                 glm::vec3(inverseModel * glm::vec4(rayOrigin, 1.0f));
             const glm::vec3 localDirection =
                 glm::vec3(inverseModel * glm::vec4(rayDirection, 0.0f));
-            const glm::vec3 boundsMin = render->DMeshPtr->GetBoundsMin();
-            const glm::vec3 boundsMax = render->DMeshPtr->GetBoundsMax();
-            float nearDistance = 0.0f;
-            float farDistance = std::numeric_limits<float>::infinity();
-            bool intersects = true;
-            for (int axis = 0; axis < 3; ++axis)
+            for (const DMeshModel* model : models)
             {
-                if (std::abs(localDirection[axis]) < 0.000001f)
+                const glm::vec3 boundsMin = model->GetBoundsMin();
+                const glm::vec3 boundsMax = model->GetBoundsMax();
+                float nearDistance = 0.0f;
+                float farDistance = std::numeric_limits<float>::infinity();
+                bool intersects = true;
+                for (int axis = 0; axis < 3; ++axis)
                 {
-                    if (localOrigin[axis] < boundsMin[axis] ||
-                        localOrigin[axis] > boundsMax[axis])
+                    if (std::abs(localDirection[axis]) < 0.000001f)
+                    {
+                        if (localOrigin[axis] < boundsMin[axis] ||
+                            localOrigin[axis] > boundsMax[axis])
+                            intersects = false;
+                        continue;
+                    }
+
+                    float first = (boundsMin[axis] - localOrigin[axis]) / localDirection[axis];
+                    float second = (boundsMax[axis] - localOrigin[axis]) / localDirection[axis];
+                    if (first > second)
+                        std::swap(first, second);
+                    nearDistance = std::max(nearDistance, first);
+                    farDistance = std::min(farDistance, second);
+                    if (nearDistance > farDistance)
                         intersects = false;
-                    continue;
                 }
 
-                float first = (boundsMin[axis] - localOrigin[axis]) / localDirection[axis];
-                float second = (boundsMax[axis] - localOrigin[axis]) / localDirection[axis];
-                if (first > second)
-                    std::swap(first, second);
-                nearDistance = std::max(nearDistance, first);
-                farDistance = std::min(farDistance, second);
-                if (nearDistance > farDistance)
-                    intersects = false;
-            }
-
-            if (intersects && farDistance >= 0.0f)
-            {
-                const float distance = nearDistance >= 0.0f ? nearDistance : farDistance;
-                if (distance < closestDistance)
+                if (intersects && farDistance >= 0.0f)
                 {
-                    closestDistance = distance;
-                    closestObject = object.get();
+                    const float distance = nearDistance >= 0.0f ? nearDistance : farDistance;
+                    if (distance < closestDistance)
+                    {
+                        closestDistance = distance;
+                        closestObject = object.get();
+                    }
                 }
             }
         }
@@ -1322,7 +1415,7 @@ void LevelEditorLayer::DrawTransformGizmo()
                         IM_COL32(25, 25, 25, 255), 0, 1.5f);
 }
 
-void LevelEditorLayer::OnUpdate(float)
+void LevelEditorLayer::OnUpdate(float dt)
 {
     ProcessAssetResult();
     if (m_FrameWhenLoaded && m_PendingRequests.empty())
@@ -1340,7 +1433,8 @@ void LevelEditorLayer::OnUpdate(float)
     if (ImGui::GetIO().WantCaptureMouse)
         return;
 
-    if (!ImGui::GetIO().WantCaptureKeyboard)
+    const bool orbiting = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
+    if (!ImGui::GetIO().WantCaptureKeyboard && !orbiting)
     {
         if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
             m_TransformMode = TransformMode::Translate;
@@ -1350,11 +1444,26 @@ void LevelEditorLayer::OnUpdate(float)
             m_TransformMode = TransformMode::Scale;
     }
 
-    if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS)
+    if (orbiting)
     {
         m_FrameWhenLoaded = false;
         m_CameraYaw -= Input::GetMouseDX() * 0.005f;
         m_CameraPitch = std::clamp(m_CameraPitch + Input::GetMouseDY() * 0.005f, -1.45f, 1.45f);
+        if (!ImGui::GetIO().WantCaptureKeyboard)
+        {
+            const glm::vec3 forward(-std::sin(m_CameraYaw), 0, -std::cos(m_CameraYaw));
+            const glm::vec3 right(std::cos(m_CameraYaw), 0, -std::sin(m_CameraYaw));
+            glm::vec3 movement(0);
+            if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) movement += forward;
+            if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) movement -= forward;
+            if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) movement += right;
+            if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) movement -= right;
+            if (glm::length(movement) > 0)
+            {
+                const float speed = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ? 500.0f : 100.0f;
+                m_CameraTarget += glm::normalize(movement) * speed * std::max(0.0f, dt);
+            }
+        }
     }
 
     if (std::abs(Input::GetScrollY()) > 0.001f)
@@ -1406,6 +1515,42 @@ void LevelEditorLayer::RenderScene()
     m_WorldShader->SetFloat("uFogDensity", 0.0f);
     m_Scene.Render(projection, view);
 
+    for (auto it = m_TerrainStreamers.begin(); it != m_TerrainStreamers.end();)
+    {
+        SceneObject* object = it->first;
+        const auto* transform = object->GetComponent<TransformComponent>();
+        const auto* render = object->GetComponent<RenderComponent>();
+        const glm::mat4 matrix = transform->GetTransform();
+        const glm::vec3 localCamera(glm::inverse(matrix) * glm::vec4(cameraPosition, 1));
+        std::string error;
+        const float horizontalScale = std::min(glm::length(glm::vec3(matrix[0])),
+                                               glm::length(glm::vec3(matrix[2])));
+        if (!it->second->Update(localCamera, &error, horizontalScale))
+        {
+            m_Status = "Terrain streaming failed (" + object->Name + "): " + error;
+            m_AssetErrors.push_back(m_Status);
+            std::cerr << "[LevelEditor] " << m_Status << '\n';
+            it = m_TerrainStreamers.erase(it);
+            continue;
+        }
+        if (object->Visible && render && render->RenderInScene)
+        {
+            m_WorldShader->use();
+            m_WorldShader->SetMatrix("uModel", matrix);
+            m_WorldShader->SetMatrix("uView", view);
+            m_WorldShader->SetMatrix("uProjection", projection);
+            m_WorldShader->SetVector3("uDiffuse", render->Diffuse);
+            m_WorldShader->SetFloat("uDamageFlash", render->DamageFlash);
+            for (const auto& entry : it->second->Chunks())
+                if (entry.second.model)
+                {
+                    entry.second.model->Draw(*m_WorldShader, false);
+                    it->second->DrawVegetation(*m_WorldShader, entry.second);
+                }
+        }
+        ++it;
+    }
+
     if (m_ShowColliders)
         RenderColliders();
 
@@ -1414,7 +1559,10 @@ void LevelEditorLayer::RenderScene()
 
     auto* render = m_SelectedObject->GetComponent<RenderComponent>();
     auto* transform = m_SelectedObject->GetComponent<TransformComponent>();
-    if (!render || !render->DMeshPtr || !transform || !render->RenderInScene)
+    if (!render || !transform || !render->RenderInScene)
+        return;
+    const auto selectedStreamer = m_TerrainStreamers.find(m_SelectedObject);
+    if (!render->DMeshPtr && selectedStreamer == m_TerrainStreamers.end())
         return;
 
     m_WorldShader->use();
@@ -1426,7 +1574,15 @@ void LevelEditorLayer::RenderScene()
     m_WorldShader->SetFloat("uDamageFlash", 0.0f);
     glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     glLineWidth(2.0f);
-    render->DMeshPtr->Draw(*m_WorldShader, render->UseDMeshEmissive);
+    if (render->DMeshPtr)
+        render->DMeshPtr->Draw(*m_WorldShader, render->UseDMeshEmissive);
+    if (selectedStreamer != m_TerrainStreamers.end())
+        for (const auto& entry : selectedStreamer->second->Chunks())
+            if (entry.second.model)
+            {
+                entry.second.model->Draw(*m_WorldShader, false);
+                selectedStreamer->second->DrawVegetation(*m_WorldShader, entry.second);
+            }
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 }
 
@@ -1447,6 +1603,35 @@ void LevelEditorLayer::RenderColliders()
 
         std::vector<glm::vec3>& lines =
             object.get() == m_SelectedObject ? selectedLines : allLines;
+        if (dynamic_cast<const TerrainColliderComponent*>(collider))
+        {
+            const auto* terrain = object->GetComponent<TerrainComponent>();
+            const auto* transform = object->GetComponent<TransformComponent>();
+            if (!terrain || !transform)
+                continue;
+            const glm::mat4 matrix = transform->GetTransform();
+            auto drawChunk = [&](int chunkX, int chunkZ) {
+                for (int z = chunkZ * terrain->subdivisions; z < (chunkZ + 1) * terrain->subdivisions; ++z)
+                    for (int x = chunkX * terrain->subdivisions; x < (chunkX + 1) * terrain->subdivisions; ++x)
+                    {
+                        std::array<glm::vec3, 4> cell;
+                        if (!terrain->GetCellVertices(x, z, cell))
+                            continue;
+                        for (int index : {0, 1, 1, 2, 2, 3, 3, 0, 0, 2})
+                            lines.push_back(glm::vec3(matrix * glm::vec4(cell[static_cast<size_t>(index)], 1)));
+                    }
+            };
+            const auto streamer = m_TerrainStreamers.find(object.get());
+            if (streamer != m_TerrainStreamers.end())
+            {
+                for (const auto& entry : streamer->second->Chunks())
+                    if (entry.second.model)
+                        drawChunk(entry.first.first, entry.first.second);
+            }
+            else if (terrain->chunks == 1)
+                drawChunk(0, 0);
+            continue;
+        }
         if (collider->shape == ColliderShape::MeshFootprint)
         {
             const auto* render = object->GetComponent<RenderComponent>();
@@ -1709,9 +1894,10 @@ void LevelEditorLayer::RenderInspector()
             {
                 if (auto* render = dynamic_cast<RenderComponent*>(component.get()))
                 {
-                    if (m_SelectedObject->HasComponent<GridGroundComponent>())
+                    if (m_SelectedObject->HasComponent<GridGroundComponent>() ||
+                        m_SelectedObject->HasComponent<TerrainComponent>())
                     {
-                        ImGui::TextDisabled("Mesh is generated by GridGround.");
+                        ImGui::TextDisabled("Mesh is generated by a scene component.");
                     }
                     else
                     {
@@ -1742,18 +1928,21 @@ void LevelEditorLayer::RenderInspector()
 
                 if (auto* collider = dynamic_cast<ColliderComponent*>(component.get()))
                 {
-                    int shape = collider->shape == ColliderShape::MeshFootprint ? 1 : 0;
-                    const char* shapeNames[] = { "AABB", "Mesh footprint" };
-                    if (ImGui::Combo("Shape", &shape, shapeNames, 2))
+                    if (!dynamic_cast<TerrainColliderComponent*>(collider))
                     {
-                        collider->shape = shape == 1
-                            ? ColliderShape::MeshFootprint : ColliderShape::AABB;
-                        m_Dirty = true;
+                        int shape = collider->shape == ColliderShape::MeshFootprint ? 1 : 0;
+                        const char* shapeNames[] = { "AABB", "Mesh footprint" };
+                        if (ImGui::Combo("Shape", &shape, shapeNames, 2))
+                        {
+                            collider->shape = shape == 1
+                                ? ColliderShape::MeshFootprint : ColliderShape::AABB;
+                            m_Dirty = true;
+                        }
+                        if (ImGui::DragFloat3("Bounds min", &collider->bounds.min.x, 0.1f))
+                            m_Dirty = true;
+                        if (ImGui::DragFloat3("Bounds max", &collider->bounds.max.x, 0.1f))
+                            m_Dirty = true;
                     }
-                    if (ImGui::DragFloat3("Bounds min", &collider->bounds.min.x, 0.1f))
-                        m_Dirty = true;
-                    if (ImGui::DragFloat3("Bounds max", &collider->bounds.max.x, 0.1f))
-                        m_Dirty = true;
                     if (ImGui::Checkbox("Blocks player", &collider->blocksPlayer))
                         m_Dirty = true;
                     if (ImGui::Checkbox("Blocks line of sight", &collider->blocksLineOfSight))
@@ -1798,6 +1987,8 @@ void LevelEditorLayer::RenderInspector()
                     case ComponentEditorPropertyType::Boolean:
                         changed = ImGui::Checkbox(property.name.c_str(),
                                                   static_cast<bool*>(property.value));
+                        if (changed && dynamic_cast<TerrainComponent*>(component.get()))
+                            reloadAssets = true;
                         break;
                     case ComponentEditorPropertyType::Integer:
                         changed = ImGui::DragInt(property.name.c_str(),
@@ -1805,12 +1996,16 @@ void LevelEditorLayer::RenderInspector()
                                                  property.speed,
                                                  property.hasLimits ? static_cast<int>(property.minimum) : 0,
                                                  property.hasLimits ? static_cast<int>(property.maximum) : 0);
+                        if (ImGui::IsItemDeactivatedAfterEdit() &&
+                            dynamic_cast<TerrainComponent*>(component.get()))
+                            reloadAssets = true;
                         break;
                     case ComponentEditorPropertyType::UnsignedInteger:
                         changed = ImGui::InputScalar(property.name.c_str(), ImGuiDataType_U32,
                                                      property.value);
                         if (ImGui::IsItemDeactivatedAfterEdit() &&
-                            dynamic_cast<GridGroundComponent*>(component.get()))
+                            (dynamic_cast<GridGroundComponent*>(component.get()) ||
+                             dynamic_cast<TerrainComponent*>(component.get())))
                             reloadAssets = true;
                         break;
                     case ComponentEditorPropertyType::Float:
@@ -1820,7 +2015,8 @@ void LevelEditorLayer::RenderInspector()
                                                    property.hasLimits ? property.minimum : 0.0f,
                                                    property.hasLimits ? property.maximum : 0.0f);
                         if (ImGui::IsItemDeactivatedAfterEdit() &&
-                            dynamic_cast<GridGroundComponent*>(component.get()))
+                            (dynamic_cast<GridGroundComponent*>(component.get()) ||
+                             dynamic_cast<TerrainComponent*>(component.get())))
                             reloadAssets = true;
                         break;
                     case ComponentEditorPropertyType::Vector3:
@@ -1854,7 +2050,7 @@ void LevelEditorLayer::RenderInspector()
             {
                 if (type == "Transform")
                     continue;
-                if ((type == "Collider" || type == "MineCollider") &&
+                if ((type == "Collider" || type == "MineCollider" || type == "TerrainCollider") &&
                     m_SelectedObject->GetComponent<ColliderComponent>())
                     continue;
                 bool alreadyPresent = false;

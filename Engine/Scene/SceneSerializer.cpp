@@ -2,7 +2,9 @@
 
 #include "Assets/XmlParser.h"
 #include "Physics/ColliderComponent.h"
+#include "Physics/TerrainColliderComponent.h"
 #include "Scene/Components/GridGroundComponent.h"
+#include "Scene/Components/TerrainComponent.h"
 #include "Scene/Components/NavigationComponent.h"
 #include "Scene/Components/RenderComponent.h"
 #include "Scene/Components/TransformComponent.h"
@@ -33,8 +35,14 @@ namespace
             SceneSerializer::RegisterComponentType("Collider", [] {
                 return std::make_unique<ColliderComponent>();
             });
+            SceneSerializer::RegisterComponentType("TerrainCollider", [] {
+                return std::make_unique<TerrainColliderComponent>();
+            });
             SceneSerializer::RegisterComponentType("GridGround", [] {
                 return std::make_unique<GridGroundComponent>();
+            });
+            SceneSerializer::RegisterComponentType("Terrain", [] {
+                return std::make_unique<TerrainComponent>();
             });
             SceneSerializer::RegisterComponentType("Navigation", [] {
                 return std::make_unique<NavigationComponent>();

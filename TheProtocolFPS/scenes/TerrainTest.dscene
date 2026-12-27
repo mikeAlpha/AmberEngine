@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scene version="1" name="Procedural Terrain Test">
+  <Objects>
+    <Object name="terrain" visible="true">
+      <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
+      <Component type="Terrain" size="200" subdivisions="30" height="9.5" frequency="0.0649999976" climb="0" seed="150" trees="279" vegetation="363" />
+      <Component type="TerrainCollider" blocksPlayer="true" blocksLineOfSight="true" />
+      <Component type="Navigation" walkable="true" />
+      <Component type="Render" asset="" useDMeshEmissive="false" renderInScene="true" diffuse="1 1 1" />
+    </Object>
+    <Object name="player" visible="true">
+      <Component type="Transform" position="0 -4.38000011 24" rotation="0 0 0" scale="1 1 1" />
+    </Object>
+    <Object name="exit" visible="true">
+      <Component type="Transform" position="0 5.9369998 -24" rotation="0 0 0" scale="0.5 3 0.5" />
+      <Component type="Render" asset="greybox_cube.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="0.25 0.800000012 0.449999988" />
+    </Object>
+    <Object name="soldier-0" visible="true">
+      <Component type="Transform" position="0 -0.377000004 3" rotation="0 0 0" scale="0.699999988 1.79999995 0.5" />
+      <Component type="Render" asset="greybox_cube.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="0.349999994 0.400000006 0.25" />
+    </Object>
+    <Object name="soldier-1" visible="true">
+      <Component type="Transform" position="-10 1.48800004 -8" rotation="0 0 0" scale="0.699999988 1.79999995 0.5" />
+      <Component type="Render" asset="greybox_cube.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="0.349999994 0.400000006 0.25" />
+    </Object>
+    <Object name="soldier-2" visible="true">
+      <Component type="Transform" position="10 2.41499996 -12" rotation="0 0 0" scale="0.699999988 1.79999995 0.5" />
+      <Component type="Render" asset="greybox_cube.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="0.349999994 0.400000006 0.25" />
+    </Object>
+    <Object name="patrol-0" visible="true">
+      <Component type="Transform" position="0 1.06400001 -5" rotation="0 0 0" scale="1 1 1" />
+    </Object>
+    <Object name="patrol-1" visible="true">
+      <Component type="Transform" position="-20 1.398 -8" rotation="0 0 0" scale="1 1 1" />
+    </Object>
+    <Object name="patrol-2" visible="true">
+      <Component type="Transform" position="20 2.49000001 -12" rotation="0 0 0" scale="1 1 1" />
+    </Object>
+  </Objects>
+</Scene>

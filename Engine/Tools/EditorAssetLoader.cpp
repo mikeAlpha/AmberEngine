@@ -211,6 +211,12 @@ EditorAssetLoader::Result EditorAssetLoader::Prepare(const Request& request) con
                 [this, &request] { return IsCancelled(request.generation); }))
             return result;
     }
+    else if (request.kind == Kind::Terrain)
+    {
+        if (!request.terrain.GenerateMesh(result.asset, true, &result.error,
+                [this, &request] { return IsCancelled(request.generation); }))
+            return result;
+    }
     else
     {
         if (request.kind == Kind::Import)
@@ -247,8 +253,9 @@ EditorAssetLoader::Result EditorAssetLoader::Prepare(const Request& request) con
             return result;
     }
 
-    result.colliderPieces = DMeshIO::BuildColliderPieces(
-        result.asset, [this, &request] { return IsCancelled(request.generation); });
+    if (request.kind != Kind::Terrain)
+        result.colliderPieces = DMeshIO::BuildColliderPieces(
+            result.asset, [this, &request] { return IsCancelled(request.generation); });
     if (IsCancelled(request.generation))
         return result;
     if (request.kind == Kind::Import && result.colliderPieces.empty())

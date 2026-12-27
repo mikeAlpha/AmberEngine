@@ -2,6 +2,7 @@
 
 #include "Assets/DMeshLoader.h"
 #include "Scene/Components/GridGroundComponent.h"
+#include "Scene/Components/TerrainComponent.h"
 
 #include <atomic>
 #include <condition_variable>
@@ -16,7 +17,7 @@
 class EditorAssetLoader
 {
 public:
-    enum class Kind { Mesh, Grid, Import, Scan };
+    enum class Kind { Mesh, Grid, Terrain, Import, Scan };
 
     struct Request
     {
@@ -26,6 +27,7 @@ public:
         std::filesystem::path assetDirectory;
         std::filesystem::path path;
         GridGroundComponent grid;
+        TerrainComponent terrain;
     };
 
     struct Result

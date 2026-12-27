@@ -27,6 +27,16 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     )
     target_link_libraries(EditorAssetLoaderTests PRIVATE Engine)
 
+    add_executable(EditorTerrainStreamingTests EXCLUDE_FROM_ALL
+        EditorAssetLoader.cpp
+        LevelEditorLayer.cpp
+        tests/EditorTerrainStreamingTests.cpp
+    )
+    target_link_libraries(EditorTerrainStreamingTests PRIVATE Engine)
+    if(WIN32)
+        target_link_libraries(EditorTerrainStreamingTests PRIVATE comdlg32)
+    endif()
+
     install(TARGETS LevelEditor
         RUNTIME DESTINATION Engine/Tools
     )

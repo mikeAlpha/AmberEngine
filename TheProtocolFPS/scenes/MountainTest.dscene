@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scene version="1" name="Mountain Terrain Test">
+  <Objects>
+    <Object name="terrain" visible="true">
+      <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
+      <Component type="Terrain" size="200" subdivisions="93" height="29.8999996" frequency="0.0500000007" climb="0" mountains="true" roadWidth="5.5" snowLine="0.600000024" erosion="0.75" seed="90" trees="500" vegetation="516" />
+      <Component type="TerrainCollider" blocksPlayer="true" blocksLineOfSight="true" />
+      <Component type="Navigation" walkable="true" />
+      <Component type="Render" asset="" useDMeshEmissive="false" renderInScene="true" diffuse="1 1 1" />
+    </Object>
+    <Object name="player" visible="true">
+      <Component type="Transform" position="9 15.7634096 54.2313728" rotation="0 0 0" scale="1 1 1" />
+    </Object>
+    <Object name="exit" visible="true">
+      <Component type="Transform" position="-4 6.66191006 -40" rotation="0 0 0" scale="0.5 3 0.5" />
+      <Component type="Render" asset="greybox_cube.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="0.25 0.800000012 0.449999988" />
+    </Object>
+    <Object name="soldier-0" visible="true">
+      <Component type="Transform" position="16.1550579 9.77817154 12" rotation="0 0 0" scale="0.699999988 1.79999995 0.5" />
+      <Component type="Render" asset="greybox_cube.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="0.349999994 0.400000006 0.25" />
+    </Object>
+    <Object name="soldier-1" visible="true">
+      <Component type="Transform" position="39.301506 5.31027222 1.81188393" rotation="0 0 0" scale="0.699999988 1.79999995 0.5" />
+      <Component type="Render" asset="greybox_cube.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="0.349999994 0.400000006 0.25" />
+    </Object>
+    <Object name="soldier-2" visible="true">
+      <Component type="Transform" position="-0.32396245 14.5532112 -19.4641171" rotation="0 0 0" scale="0.699999988 1.79999995 0.5" />
+      <Component type="Render" asset="greybox_cube.dmesh" useDMeshEmissive="true" renderInScene="true" diffuse="0.349999994 0.400000006 0.25" />
+    </Object>
+    <Object name="patrol-0" visible="true">
+      <Component type="Transform" position="-4.84959126 12.6565619 -19.2832069" rotation="0 0 0" scale="1 1 1" />
+    </Object>
+    <Object name="patrol-1" visible="true">
+      <Component type="Transform" position="7.29937649 11.0403318 -26" rotation="0 0 0" scale="1 1 1" />
+    </Object>
+    <Object name="patrol-2" visible="true">
+      <Component type="Transform" position="6.43089485 13.6457424 26.7787285" rotation="0 0 0" scale="1 1 1" />
+    </Object>
+  </Objects>
+</Scene>

@@ -82,7 +82,8 @@ bool Scene::ResolveAssetPath(const std::string& assetDirectory, const std::strin
     return true;
 }
 
-bool Scene::LoadAssets(const std::string& assetDirectory, Shader* shader, std::string* outError)
+bool Scene::LoadAssets(const std::string& assetDirectory, Shader* shader, std::string* outError,
+                       bool streamedTerrain)
 {
     std::error_code ec;
     const fs::path assetRoot = fs::canonical(assetDirectory, ec);
@@ -96,16 +97,18 @@ bool Scene::LoadAssets(const std::string& assetDirectory, Shader* shader, std::s
     std::vector<std::unique_ptr<DMeshModel>> loadedModels;
     std::vector<RenderBinding> renderBindings;
     std::vector<GeneratedBinding> generatedBindings;
+    std::unordered_map<const SceneObject*, std::unique_ptr<TerrainVisual>> terrainVisuals;
 
     for (const auto& object : m_Objects)
     {
         auto* render = object->GetComponent<RenderComponent>();
         auto* grid = object->GetComponent<GridGroundComponent>();
+        auto* terrain = object->GetComponent<TerrainComponent>();
 
-        if (render && !render->AssetPath.empty() && grid)
+        if ((grid && terrain) || (render && !render->AssetPath.empty() && (grid || terrain)))
         {
             if (outError) *outError = "Object '" + object->Name +
-                                      "' cannot use both a render asset and generated GridGround geometry.";
+                                      "' cannot combine generated geometry with another mesh.";
             return false;
         }
 
@@ -158,6 +161,44 @@ bool Scene::LoadAssets(const std::string& assetDirectory, Shader* shader, std::s
             generatedBindings.push_back({ object.get(), model.get() });
             loadedModels.push_back(std::move(model));
         }
+        if (terrain)
+        {
+            if (terrain->chunks > 1)
+            {
+                if (!streamedTerrain)
+                {
+                    if (outError) *outError = "Chunked terrain requires a terrain streaming renderer.";
+                    return false;
+                }
+                continue;
+            }
+            DMesh::CPUAsset cpuAsset;
+            const bool instanced = shader && shader->IsValid() &&
+                                   glGetUniformLocation(shader->ID, "uInstanced") >= 0;
+            if (!terrain->GenerateMesh(cpuAsset, !instanced, outError))
+                return false;
+            if (instanced)
+            {
+                TerrainComponent::VegetationInstances instances;
+                if (!terrain->GenerateChunkVegetation(0, 0, instances, outError))
+                    return false;
+                auto visual = std::make_unique<TerrainVisual>();
+                if (!visual->renderer.Initialize(terrain->mountains, outError) ||
+                    !visual->batch.Upload(instances, outError))
+                    return false;
+                terrainVisuals.emplace(object.get(), std::move(visual));
+            }
+            auto model = std::make_unique<DMeshModel>();
+            model->Upload(cpuAsset, {});
+            if (!model->IsValid())
+            {
+                if (outError) *outError = "Could not upload generated Terrain mesh for object '" +
+                                          object->Name + "'.";
+                return false;
+            }
+            generatedBindings.push_back({ object.get(), model.get() });
+            loadedModels.push_back(std::move(model));
+        }
     }
 
     for (const auto& binding : renderBindings)
@@ -176,5 +217,6 @@ bool Scene::LoadAssets(const std::string& assetDirectory, Shader* shader, std::s
     }
 
     m_RuntimeModels = std::move(loadedModels);
+    m_TerrainVisuals = std::move(terrainVisuals);
     return true;
 }

@@ -15,6 +15,7 @@ class Application;
 class EditorAssetLoader;
 class SceneObject;
 class Shader;
+class TerrainChunkStreamer;
 
 class LevelEditorLayer : public Layer
 {
@@ -93,6 +94,7 @@ private:
     std::unique_ptr<EditorAssetLoader> m_AssetLoader;
     std::unordered_map<std::string, std::unique_ptr<DMeshModel>> m_MeshModels;
     std::unordered_map<SceneObject*, std::unique_ptr<DMeshModel>> m_GridModels;
+    std::unordered_map<SceneObject*, std::unique_ptr<TerrainChunkStreamer>> m_TerrainStreamers;
     std::unordered_map<std::string, uint64_t> m_MeshRequests;
     std::unordered_map<SceneObject*, uint64_t> m_GridRequests;
     std::unordered_map<uint64_t, SceneObject*> m_GridTargets;

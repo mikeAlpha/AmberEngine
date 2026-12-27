@@ -1,6 +1,7 @@
 #include "../EditorAssetLoader.h"
 
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
@@ -97,7 +98,24 @@ int main(int argc, char** argv)
             request.path = bareSource;
             request.id = 9;
             loader.Submit(request);
-            auto results = Collect(loader, 7);
+            request.kind = EditorAssetLoader::Kind::Terrain;
+            request.id = 10;
+            request.terrain.height = 0;
+            request.terrain.climb = 12;
+            request.terrain.trees = request.terrain.vegetation = 0;
+            loader.Submit(request);
+            request.id = 11;
+            request.terrain.mountains = true;
+            request.terrain.height = 22;
+            request.terrain.frequency = 0.018f;
+            request.terrain.roadWidth = 8;
+            request.terrain.snowLine = 0.6f;
+            request.terrain.erosion = 0.35f;
+            DMesh::CPUAsset expectedMountain;
+            Require(request.terrain.GenerateMesh(expectedMountain, true, &error),
+                    "Could not generate expected mountain preview");
+            loader.Submit(request);
+            auto results = Collect(loader, 9);
             Require(results.at(1).error.empty() && !results.at(1).colliderPieces.empty(),
                     "Mesh loading failed");
             Require(!results.at(2).error.empty(), "Unsafe mesh path accepted");
@@ -111,6 +129,22 @@ int main(int argc, char** argv)
                         "Imported metadata missing");
             Require(!results.at(5).error.empty(), "Missing import did not report an error");
             Require(!results.at(6).error.empty(), "Invalid grid did not report an error");
+            Require(results.at(10).error.empty() && !results.at(10).asset.vertices.empty(),
+                    "Asynchronous terrain generation failed");
+            Require(std::abs(results.at(10).asset.vertices.front().py - 6) < 0.001f &&
+                    std::abs(results.at(10).asset.vertices.back().py + 6) < 0.001f,
+                    "Asynchronous terrain generation ignored climb");
+            Require(results.at(11).error.empty() &&
+                    results.at(11).asset.vertices.size() == expectedMountain.vertices.size(),
+                    "Asynchronous mountain generation failed");
+            for (size_t i = 0; i < expectedMountain.vertices.size(); ++i)
+            {
+                const auto& actual = results.at(11).asset.vertices[i];
+                const auto& expected = expectedMountain.vertices[i];
+                Require(actual.py == expected.py && actual.r == expected.r &&
+                        actual.g == expected.g && actual.b == expected.b,
+                        "Asynchronous mountain preview differs from generated terrain");
+            }
             Require(results.at(9).error.empty() && results.at(9).copied &&
                     results.at(9).assetPath != "bare.dmesh",
                     "Import reused an existing unrelated metadata name");

@@ -47,6 +47,7 @@ public:
     void Upload(const DMesh::CPUAsset& cpuAsset, std::vector<DMeshColliderPiece> colliderPieces);
     void Destroy();
     void Draw(const Shader& shader, bool useEmissive = true) const;
+    void DrawInstanced(const Shader& shader, unsigned int offsets, size_t count) const;
     void DrawAll() const;
 
     const DMesh::AssetMeta& GetMeta() const { return m_Meta; }
