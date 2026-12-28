@@ -3,10 +3,10 @@
   <Objects>
     <Object name="terrain" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="1 1 1" />
-      <Component type="Terrain" size="4000" subdivisions="64" chunks="20" viewDistance="192" height="22" frequency="0.063000001" climb="0" mountains="true" roadWidth="8" snowLine="0.600000024" erosion="0.349999994" seed="42" trees="500" vegetation="744" />
+      <Component type="Terrain" size="4000" subdivisions="128" chunks="20" viewDistance="190" height="22" frequency="0.063000001" climb="1.39999998" mountains="true" roadWidth="8" snowLine="0.600000024" erosion="0" seed="42" trees="500" vegetation="1126" />
       <Component type="TerrainCollider" blocksPlayer="true" blocksLineOfSight="true" />
       <Component type="Navigation" walkable="true" />
-      <Component type="Render" asset="" useDMeshEmissive="false" renderInScene="true" diffuse="1 1 1" />
+      <Component type="Render" asset="" useDMeshEmissive="false" renderInScene="true" diffuse="0.80392158 0.80392158 0.80392158" />
     </Object>
     <Object name="player" visible="true">
       <Component type="Transform" position="12 15.4101 70" rotation="0 0 0" scale="1 1 1" />

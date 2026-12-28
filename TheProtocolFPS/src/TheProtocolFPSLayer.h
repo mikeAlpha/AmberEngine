@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Assets/DMeshAnimator.h"
 #include "Core/Layer.h"
 #include "ProtocolAI.h"
 #include "ProtocolFeedback.h"
@@ -63,6 +64,8 @@ private:
     std::vector<bool> m_TerrainSoldierSpawnChecked;
     std::unique_ptr<Shader> m_Shader;
     std::unique_ptr<DMeshModel> m_WeaponModel;
+    std::unique_ptr<DMeshModel> m_BoxModel;
+    DMeshAnimator m_WeaponAnimator;
     std::vector<Protocol::Obstacle> m_Obstacles;
     std::vector<Protocol::Soldier> m_Soldiers;
     std::vector<Protocol::Soldier> m_InitialSoldiers;
@@ -81,6 +84,8 @@ private:
     float m_ReloadTimer = 0;
     float m_NoiseNotice = 0;
     float m_PlayerMuzzleFlash = 0;
+    float m_AimBlend = 0.0f;
+    float m_EyeHeight = 1.6f;
     Protocol::PlayerFeedback m_Feedback;
     std::string m_NoiseLabel;
     int m_Health = 100;

@@ -12,6 +12,7 @@
 #include "Components/GridGroundComponent.h"
 #include "Components/TerrainComponent.h"
 #include "Renderer/Renderer.h"
+#include "Assets/DMeshAnimator.h"
 #include "Assets/DMeshLoader.h"
 #include "TerrainVegetation.h"
 
@@ -111,7 +112,27 @@ public:
                 render->ShaderPtr->SetMatrix("uProjection", proj);
                 render->ShaderPtr->SetVector3("uDiffuse", render->Diffuse);
                 render->ShaderPtr->SetFloat("uDamageFlash", render->DamageFlash);
-                render->DMeshPtr->Draw(*render->ShaderPtr, render->UseDMeshEmissive);
+                if (render->DMeshPtr->IsAnimated())
+                {
+                    if (render->AnimatorPtr && render->AnimatorPtr->GetModel() == render->DMeshPtr)
+                    {
+                        render->DMeshPtr->Draw(*render->ShaderPtr,
+                                               render->AnimatorPtr->GetNodeTransforms(),
+                                               transform->GetTransform(),
+                                               render->UseDMeshEmissive);
+                    }
+                    else
+                    {
+                        render->DMeshPtr->Draw(*render->ShaderPtr,
+                                               render->DMeshPtr->ComputeRestPoseTransforms(),
+                                               transform->GetTransform(),
+                                               render->UseDMeshEmissive);
+                    }
+                }
+                else
+                {
+                    render->DMeshPtr->Draw(*render->ShaderPtr, render->UseDMeshEmissive);
+                }
                 const auto terrain = m_TerrainVisuals.find(obj.get());
                 if (terrain != m_TerrainVisuals.end())
                     terrain->second->renderer.Draw(*render->ShaderPtr, terrain->second->batch);

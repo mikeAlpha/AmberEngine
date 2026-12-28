@@ -8,6 +8,8 @@
 #include <iomanip>
 #include <iostream>
 #include <sstream>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 namespace
 {
@@ -248,6 +250,8 @@ DMeshModel::DMeshModel(DMeshModel&& other) noexcept
     , m_ColliderPieces(std::move(other.m_ColliderPieces))
     , m_Submeshes(std::move(other.m_Submeshes))
     , m_Sockets(std::move(other.m_Sockets))
+    , m_AnimNodes(std::move(other.m_AnimNodes))
+    , m_AnimClips(std::move(other.m_AnimClips))
     , m_Meta(std::move(other.m_Meta))
     , m_SourcePath(std::move(other.m_SourcePath))
 {
@@ -274,6 +278,8 @@ DMeshModel& DMeshModel::operator=(DMeshModel&& other) noexcept
         m_ColliderPieces = std::move(other.m_ColliderPieces);
         m_Submeshes = std::move(other.m_Submeshes);
         m_Sockets = std::move(other.m_Sockets);
+        m_AnimNodes = std::move(other.m_AnimNodes);
+        m_AnimClips = std::move(other.m_AnimClips);
         m_Meta = std::move(other.m_Meta);
         m_SourcePath = std::move(other.m_SourcePath);
         other.m_VAO = 0;
@@ -292,6 +298,8 @@ void DMeshModel::Destroy()
     if (m_VAO) { glDeleteVertexArrays(1, &m_VAO); m_VAO = 0; }
     m_Submeshes.clear();
     m_Sockets.clear();
+    m_AnimNodes.clear();
+    m_AnimClips.clear();
     m_ColliderPieces.clear();
     m_VertexCount = 0;
     m_IndexCount = 0;
@@ -314,6 +322,8 @@ void DMeshModel::Upload(const DMesh::CPUAsset& cpuAsset,
     m_VertexCount = static_cast<uint32_t>(cpuAsset.vertices.size());
     m_IndexCount = static_cast<uint32_t>(cpuAsset.indices.size());
     m_Sockets = cpuAsset.sockets;
+    m_AnimNodes = cpuAsset.animNodes;
+    m_AnimClips = cpuAsset.animClips;
     m_Meta = cpuAsset.meta;
 
     // Resolve XML material info per submesh
@@ -326,6 +336,7 @@ void DMeshModel::Upload(const DMesh::CPUAsset& cpuAsset,
         gpuSm.indexCount = sm.indexCount;
         gpuSm.boundsMin = sm.boundsMin;
         gpuSm.boundsMax = sm.boundsMax;
+        gpuSm.nodeIndex = sm.nodeIndex;
 
         for (const auto& mat : cpuAsset.meta.materials)
         {
@@ -394,6 +405,55 @@ void DMeshModel::Draw(const Shader& shader, bool useEmissive) const
         glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(sm.indexCount), GL_UNSIGNED_INT, offsetPtr);
     }
     glBindVertexArray(0);
+}
+
+void DMeshModel::Draw(const Shader& shader, const std::vector<glm::mat4>& nodeTransforms,
+                      const glm::mat4& rootModel, bool useEmissive) const
+{
+    if (!m_VAO) return;
+    glBindVertexArray(m_VAO);
+    for (const auto& sm : m_Submeshes)
+    {
+        glm::mat4 modelMatrix = rootModel;
+        if (sm.nodeIndex >= 0 && static_cast<size_t>(sm.nodeIndex) < nodeTransforms.size())
+            modelMatrix = rootModel * nodeTransforms[static_cast<size_t>(sm.nodeIndex)];
+        shader.SetMatrix("uModel", modelMatrix);
+        if (useEmissive)
+        {
+            shader.SetVector3("uEmissive", sm.emissive * sm.emissiveStrength);
+            shader.SetFloat("uRoughness", sm.roughness);
+        }
+        const void* offsetPtr = reinterpret_cast<const void*>(static_cast<uintptr_t>(sm.indexOffset) * sizeof(uint32_t));
+        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(sm.indexCount), GL_UNSIGNED_INT, offsetPtr);
+    }
+    glBindVertexArray(0);
+}
+
+const DMesh::AnimClip* DMeshModel::FindAnimClip(const std::string& name) const
+{
+    for (const auto& clip : m_AnimClips)
+    {
+        if (clip.name == name)
+            return &clip;
+    }
+    return nullptr;
+}
+
+std::vector<glm::mat4> DMeshModel::ComputeRestPoseTransforms() const
+{
+    std::vector<glm::mat4> worldTransforms(m_AnimNodes.size(), glm::mat4(1.0f));
+    for (size_t i = 0; i < m_AnimNodes.size(); ++i)
+    {
+        const auto& node = m_AnimNodes[i];
+        glm::mat4 local = glm::translate(glm::mat4(1.0f), node.restPosition) *
+                          glm::mat4_cast(glm::normalize(node.restRotation)) *
+                          glm::scale(glm::mat4(1.0f), node.restScale);
+        if (node.parentIndex >= 0 && static_cast<size_t>(node.parentIndex) < i)
+            worldTransforms[i] = worldTransforms[static_cast<size_t>(node.parentIndex)] * local;
+        else
+            worldTransforms[i] = local;
+    }
+    return worldTransforms;
 }
 
 void DMeshModel::DrawAll() const
@@ -501,12 +561,18 @@ bool DMeshIO::SaveMetaXML(const DMesh::CPUAsset& asset, const std::string& xmlPa
     info.SetAttribute("mesh", asset.meta.meshFile);
     info.SetAttribute("category", asset.meta.category);
     info.SetAttribute("author", asset.meta.author);
+    info.SetAttribute("animated", asset.IsAnimated() ? "true" : "false");
 
     auto& stats = doc.root.AddChild("Stats");
     stats.SetAttribute("vertices", std::to_string(asset.vertices.size()));
     stats.SetAttribute("triangles", std::to_string(asset.indices.size() / 3));
     stats.SetAttribute("submeshes", std::to_string(asset.submeshes.size()));
     stats.SetAttribute("sockets", std::to_string(asset.sockets.size()));
+    if (asset.IsAnimated())
+    {
+        stats.SetAttribute("nodes", std::to_string(asset.animNodes.size()));
+        stats.SetAttribute("clips", std::to_string(asset.animClips.size()));
+    }
 
     auto& bounds = doc.root.AddChild("Bounds");
     bounds.SetAttribute("min", FormatVec3(asset.boundsMin));
@@ -550,6 +616,22 @@ bool DMeshIO::SaveMetaXML(const DMesh::CPUAsset& asset, const std::string& xmlPa
         s.SetAttribute("scale", FormatVec3(sock.scale));
     }
 
+    if (asset.IsAnimated())
+    {
+        auto& anims = doc.root.AddChild("Animations");
+        for (const auto& clip : asset.animClips)
+        {
+            auto& c = anims.AddChild("Clip");
+            c.SetAttribute("name", clip.name);
+            std::ostringstream durStr, fpsStr;
+            durStr << std::fixed << std::setprecision(3) << clip.duration;
+            fpsStr << std::fixed << std::setprecision(1) << clip.fps;
+            c.SetAttribute("duration", durStr.str());
+            c.SetAttribute("fps", fpsStr.str());
+            c.SetAttribute("tracks", std::to_string(clip.tracks.size()));
+        }
+    }
+
     return doc.SaveToFile(xmlPath, outError);
 }
 
@@ -571,6 +653,14 @@ bool DMeshIO::LoadMetaXML(const std::string& xmlPath, DMesh::AssetMeta& outMeta,
         outMeta.meshFile = info->GetAttribute("mesh", outMeta.meshFile);
         outMeta.category = info->GetAttribute("category", outMeta.category);
         outMeta.author = info->GetAttribute("author", outMeta.author);
+        if (info->HasAttribute("animated"))
+            outMeta.animated = ParseBool(info->GetAttribute("animated"), outMeta.animated);
+    }
+
+    if (const auto* anim = doc.root.FindChild("Animation"))
+    {
+        if (anim->HasAttribute("animated"))
+            outMeta.animated = ParseBool(anim->GetAttribute("animated"), outMeta.animated);
     }
 
     if (const auto* bounds = doc.root.FindChild("Bounds"))
@@ -624,6 +714,17 @@ bool DMeshIO::LoadMetaXML(const std::string& xmlPath, DMesh::AssetMeta& outMeta,
         }
     }
 
+    if (const auto* anims = doc.root.FindChild("Animations"))
+    {
+        outMeta.animationClips.clear();
+        for (const auto* c : anims->FindChildren("Clip"))
+        {
+            std::string clipName = c->GetAttribute("name");
+            if (!clipName.empty())
+                outMeta.animationClips.push_back(std::move(clipName));
+        }
+    }
+
     return true;
 }
 
@@ -644,6 +745,12 @@ bool DMeshIO::SaveCPU(const DMesh::CPUAsset& assetIn, const std::string& dmeshPa
         asset.submeshes.push_back(sm);
     }
     RecomputeBounds(asset);
+
+    if (asset.IsAnimated())
+    {
+        asset.flags |= DMesh::FLAG_HAS_ANIMATION;
+        asset.meta.animated = true;
+    }
 
     std::ofstream ofs(dmeshPath, std::ios::binary);
     if (!ofs.is_open())
@@ -704,6 +811,75 @@ bool DMeshIO::SaveCPU(const DMesh::CPUAsset& assetIn, const std::string& dmeshPa
                   static_cast<std::streamsize>(asset.indices.size() * sizeof(uint32_t)));
     }
 
+    if ((asset.flags & DMesh::FLAG_HAS_ANIMATION) != 0)
+    {
+        const uint32_t nodeCount = static_cast<uint32_t>(asset.animNodes.size());
+        const uint32_t clipCount = static_cast<uint32_t>(asset.animClips.size());
+        ofs.write(reinterpret_cast<const char*>(&nodeCount), sizeof(nodeCount));
+        ofs.write(reinterpret_cast<const char*>(&clipCount), sizeof(clipCount));
+
+        for (const auto& sm : asset.submeshes)
+        {
+            const int32_t nodeIdx = sm.nodeIndex;
+            ofs.write(reinterpret_cast<const char*>(&nodeIdx), sizeof(nodeIdx));
+        }
+
+        for (const auto& node : asset.animNodes)
+        {
+            DMesh::FileAnimNode fn{};
+            DMesh::CopyFixedString(fn.name, sizeof(fn.name), node.name);
+            fn.parentIndex = node.parentIndex;
+            fn.restPosition[0] = node.restPosition.x;
+            fn.restPosition[1] = node.restPosition.y;
+            fn.restPosition[2] = node.restPosition.z;
+            fn.restRotation[0] = node.restRotation.x;
+            fn.restRotation[1] = node.restRotation.y;
+            fn.restRotation[2] = node.restRotation.z;
+            fn.restRotation[3] = node.restRotation.w;
+            fn.restScale[0] = node.restScale.x;
+            fn.restScale[1] = node.restScale.y;
+            fn.restScale[2] = node.restScale.z;
+            ofs.write(reinterpret_cast<const char*>(&fn), sizeof(fn));
+        }
+
+        for (const auto& clip : asset.animClips)
+        {
+            DMesh::FileAnimClipHeader fch{};
+            DMesh::CopyFixedString(fch.name, sizeof(fch.name), clip.name);
+            fch.duration = clip.duration;
+            fch.fps = clip.fps;
+            fch.trackCount = static_cast<uint32_t>(clip.tracks.size());
+            fch.flags = clip.flags;
+            ofs.write(reinterpret_cast<const char*>(&fch), sizeof(fch));
+
+            for (const auto& track : clip.tracks)
+            {
+                DMesh::FileAnimTrackHeader fth{};
+                fth.nodeIndex = track.nodeIndex;
+                fth.posKeyCount = static_cast<uint32_t>(track.positionKeys.size());
+                fth.rotKeyCount = static_cast<uint32_t>(track.rotationKeys.size());
+                fth.scaleKeyCount = static_cast<uint32_t>(track.scaleKeys.size());
+                ofs.write(reinterpret_cast<const char*>(&fth), sizeof(fth));
+
+                for (const auto& k : track.positionKeys)
+                {
+                    DMesh::FileVec3Key fk{ k.time, { k.value.x, k.value.y, k.value.z } };
+                    ofs.write(reinterpret_cast<const char*>(&fk), sizeof(fk));
+                }
+                for (const auto& k : track.rotationKeys)
+                {
+                    DMesh::FileQuatKey fk{ k.time, { k.value.x, k.value.y, k.value.z, k.value.w } };
+                    ofs.write(reinterpret_cast<const char*>(&fk), sizeof(fk));
+                }
+                for (const auto& k : track.scaleKeys)
+                {
+                    DMesh::FileVec3Key fk{ k.time, { k.value.x, k.value.y, k.value.z } };
+                    ofs.write(reinterpret_cast<const char*>(&fk), sizeof(fk));
+                }
+            }
+        }
+    }
+
     if (!ofs.good())
     {
         if (outError) *outError = "I/O error writing .dmesh: " + dmeshPath;
@@ -737,7 +913,7 @@ bool DMeshIO::LoadCPU(const std::string& dmeshPath, DMesh::CPUAsset& outAsset, c
         return false;
     }
 
-    if (header.version != DMesh::VERSION)
+    if (header.version < DMesh::MIN_SUPPORTED_VERSION || header.version > DMesh::VERSION)
     {
         if (outError) *outError = "Unsupported .dmesh version: " + std::to_string(header.version);
         return false;
@@ -824,6 +1000,114 @@ bool DMeshIO::LoadCPU(const std::string& dmeshPath, DMesh::CPUAsset& outAsset, c
         {
             if (outError) *outError = "Out-of-range vertex index in: " + dmeshPath;
             return false;
+        }
+    }
+
+    if ((header.flags & DMesh::FLAG_HAS_ANIMATION) != 0)
+    {
+        outAsset.meta.animated = true;
+        uint32_t nodeCount = 0;
+        uint32_t clipCount = 0;
+        if (!ifs.read(reinterpret_cast<char*>(&nodeCount), sizeof(nodeCount)) ||
+            !ifs.read(reinterpret_cast<char*>(&clipCount), sizeof(clipCount)))
+        {
+            if (outError) *outError = "Truncated animation header in: " + dmeshPath;
+            return false;
+        }
+
+        for (auto& sm : outAsset.submeshes)
+        {
+            int32_t nodeIdx = -1;
+            if (!ifs.read(reinterpret_cast<char*>(&nodeIdx), sizeof(nodeIdx)))
+            {
+                if (outError) *outError = "Truncated submesh node table in: " + dmeshPath;
+                return false;
+            }
+            sm.nodeIndex = nodeIdx;
+        }
+
+        outAsset.animNodes.reserve(nodeCount);
+        for (uint32_t i = 0; i < nodeCount; ++i)
+        {
+            DMesh::FileAnimNode fn{};
+            if (!ifs.read(reinterpret_cast<char*>(&fn), sizeof(fn)))
+            {
+                if (outError) *outError = "Truncated animation node table in: " + dmeshPath;
+                return false;
+            }
+            DMesh::AnimNode node;
+            node.name = DMesh::ReadFixedString(fn.name, sizeof(fn.name));
+            node.parentIndex = fn.parentIndex;
+            node.restPosition = glm::vec3(fn.restPosition[0], fn.restPosition[1], fn.restPosition[2]);
+            node.restRotation = glm::quat(fn.restRotation[3], fn.restRotation[0], fn.restRotation[1], fn.restRotation[2]);
+            node.restScale = glm::vec3(fn.restScale[0], fn.restScale[1], fn.restScale[2]);
+            outAsset.animNodes.push_back(std::move(node));
+        }
+
+        outAsset.animClips.reserve(clipCount);
+        for (uint32_t c = 0; c < clipCount; ++c)
+        {
+            DMesh::FileAnimClipHeader fch{};
+            if (!ifs.read(reinterpret_cast<char*>(&fch), sizeof(fch)))
+            {
+                if (outError) *outError = "Truncated animation clip header in: " + dmeshPath;
+                return false;
+            }
+            DMesh::AnimClip clip;
+            clip.name = DMesh::ReadFixedString(fch.name, sizeof(fch.name));
+            clip.duration = fch.duration;
+            clip.fps = fch.fps;
+            clip.flags = fch.flags;
+            clip.tracks.reserve(fch.trackCount);
+
+            for (uint32_t t = 0; t < fch.trackCount; ++t)
+            {
+                DMesh::FileAnimTrackHeader fth{};
+                if (!ifs.read(reinterpret_cast<char*>(&fth), sizeof(fth)))
+                {
+                    if (outError) *outError = "Truncated animation track header in: " + dmeshPath;
+                    return false;
+                }
+                DMesh::AnimTrack track;
+                track.nodeIndex = fth.nodeIndex;
+                track.positionKeys.resize(fth.posKeyCount);
+                for (uint32_t k = 0; k < fth.posKeyCount; ++k)
+                {
+                    DMesh::FileVec3Key fk{};
+                    if (!ifs.read(reinterpret_cast<char*>(&fk), sizeof(fk)))
+                    {
+                        if (outError) *outError = "Truncated position keyframe in: " + dmeshPath;
+                        return false;
+                    }
+                    track.positionKeys[k] = { fk.time, glm::vec3(fk.value[0], fk.value[1], fk.value[2]) };
+                }
+
+                track.rotationKeys.resize(fth.rotKeyCount);
+                for (uint32_t k = 0; k < fth.rotKeyCount; ++k)
+                {
+                    DMesh::FileQuatKey fk{};
+                    if (!ifs.read(reinterpret_cast<char*>(&fk), sizeof(fk)))
+                    {
+                        if (outError) *outError = "Truncated rotation keyframe in: " + dmeshPath;
+                        return false;
+                    }
+                    track.rotationKeys[k] = { fk.time, glm::quat(fk.value[3], fk.value[0], fk.value[1], fk.value[2]) };
+                }
+
+                track.scaleKeys.resize(fth.scaleKeyCount);
+                for (uint32_t k = 0; k < fth.scaleKeyCount; ++k)
+                {
+                    DMesh::FileVec3Key fk{};
+                    if (!ifs.read(reinterpret_cast<char*>(&fk), sizeof(fk)))
+                    {
+                        if (outError) *outError = "Truncated scale keyframe in: " + dmeshPath;
+                        return false;
+                    }
+                    track.scaleKeys[k] = { fk.time, glm::vec3(fk.value[0], fk.value[1], fk.value[2]) };
+                }
+                clip.tracks.push_back(std::move(track));
+            }
+            outAsset.animClips.push_back(std::move(clip));
         }
     }
 

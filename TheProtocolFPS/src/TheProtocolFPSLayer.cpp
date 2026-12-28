@@ -2,6 +2,7 @@
 
 #include "Core/Application.h"
 #include "Core/Input.h"
+#include "Core/Math.h"
 #include "Renderer/BuiltinShaders.h"
 #include "Renderer/Shader.h"
 #include "Scene/Components/NavigationComponent.h"
@@ -41,19 +42,30 @@ namespace
         model.Draw(shader, false);
     }
 
-    void DrawRifle(const DMeshModel& model, Shader& shader, const glm::mat4& transform,
-                   bool flash)
+    void DrawRifle(const DMeshModel& model, const DMeshModel& box, Shader& shader, const glm::mat4& transform,
+                   bool flash, const DMeshAnimator* animator = nullptr)
     {
-        DrawBox(model, shader, transform, {0, 0, 0}, {0.17f, 0.15f, 0.68f}, {0.16f, 0.17f, 0.15f});
-        DrawBox(model, shader, transform, {0, 0.01f, -0.46f}, {0.065f, 0.065f, 0.38f}, {0.09f, 0.09f, 0.09f});
-        DrawBox(model, shader, transform, {0, -0.15f, 0.08f}, {0.10f, 0.22f, 0.13f}, {0.12f, 0.12f, 0.11f});
-        DrawBox(model, shader, transform, {0, -0.11f, -0.12f}, {0.10f, 0.22f, 0.18f}, {0.19f, 0.18f, 0.14f});
+        shader.SetVector3("uDiffuse", {1, 1, 1});
+        shader.SetVector3("uEmissive", {0, 0, 0});
+        shader.SetFloat("uDamageFlash", 0);
+        if (model.IsAnimated())
+        {
+            if (animator && animator->GetModel() == &model)
+                model.Draw(shader, animator->GetNodeTransforms(), transform, true);
+            else
+                model.Draw(shader, model.ComputeRestPoseTransforms(), transform, true);
+        }
+        else
+        {
+            shader.SetMatrix("uModel", transform);
+            model.Draw(shader, true);
+        }
         if (flash)
         {
             const glm::vec3 color(1.0f, 0.55f, 0.10f);
             const glm::vec3 glow(0.7f, 0.25f, 0.02f);
-            DrawBox(model, shader, transform, {0, 0, -0.72f}, {0.27f, 0.08f, 0.22f}, color, glow);
-            DrawBox(model, shader, transform, {0, 0, -0.72f}, {0.08f, 0.27f, 0.22f}, color, glow);
+            DrawBox(box, shader, transform, {0, 0, -0.58f}, {0.18f, 0.06f, 0.18f}, color, glow);
+            DrawBox(box, shader, transform, {0, 0, -0.58f}, {0.06f, 0.18f, 0.18f}, color, glow);
         }
     }
 }
@@ -80,17 +92,36 @@ void TheProtocolFPSLayer::OnAttach()
     std::string error;
     if (m_Shader->IsValid())
     {
-        m_WeaponModel = DMeshIO::LoadModel((m_DataRoot / "assets" / "greybox_cube.dmesh").string(), "", &error);
+        m_WeaponModel = DMeshIO::LoadModel((m_DataRoot / "assets" / "AK-74M.dmesh").string(), "", &error);
         if ((!m_WeaponModel || !m_WeaponModel->IsValid()) && error.empty())
-            error = "Could not load the placeholder weapon mesh.";
+            error = "Could not load the weapon mesh.";
+        if (m_WeaponModel && m_WeaponModel->IsValid())
+        {
+            m_BoxModel = DMeshIO::LoadModel((m_DataRoot / "assets" / "greybox_cube.dmesh").string(), "", &error);
+            if ((!m_BoxModel || !m_BoxModel->IsValid()) && error.empty())
+                error = "Could not load the placeholder geometry.";
+        }
     }
-    if (!m_Shader->IsValid() || !m_WeaponModel || !m_WeaponModel->IsValid() || !LoadEncounter(error))
+    if (!m_Shader->IsValid() || !m_WeaponModel || !m_WeaponModel->IsValid() ||
+        !m_BoxModel || !m_BoxModel->IsValid() || !LoadEncounter(error))
     {
         std::cerr << "[TheProtocolFPS] "
                   << (error.empty() ? "Could not create the scene shader." : error) << '\n';
         m_App->Stop();
         return;
     }
+    m_WeaponAnimator.SetModel(m_WeaponModel.get());
+    if (m_WeaponModel && m_WeaponModel->IsAnimated())
+    {
+        std::cout << "[TheProtocolFPS] Weapon clips (" << m_WeaponModel->GetAnimClips().size() << "):";
+        for (const auto& clip : m_WeaponModel->GetAnimClips())
+            std::cout << " '" << clip.name << "'";
+        std::cout << '\n';
+    }
+    if (m_WeaponAnimator.HasClip("Weapon_Idle"))
+        m_WeaponAnimator.Play("Weapon_Idle", true, 0.0f);
+    else if (m_WeaponAnimator.HasClip("Idle"))
+        m_WeaponAnimator.Play("Idle", true, 0.0f);
     ResetEncounter();
     Window::ToggleCursor(false);
     m_Ready = true;
@@ -99,12 +130,14 @@ void TheProtocolFPSLayer::OnAttach()
 void TheProtocolFPSLayer::OnDetach()
 {
     Window::ToggleCursor(true);
+    m_WeaponAnimator.SetModel(nullptr);
     m_Sectors.reset();
     m_TerrainStreamer.reset();
     m_Terrain = {};
     m_Scene.Clear();
     m_Navigation.Clear();
     m_WeaponModel.reset();
+    m_BoxModel.reset();
     m_Shader.reset();
 }
 
@@ -393,6 +426,8 @@ void TheProtocolFPSLayer::ResetEncounter()
     m_Impacts.clear();
     m_NoiseLabel.clear();
     m_Crouched = m_Paused = m_Won = false;
+    m_AimBlend = 0.0f;
+    m_EyeHeight = 1.6f;
     m_BlockFireUntilReleased = true;
     Window::ToggleCursor(false);
 }
@@ -413,8 +448,14 @@ void TheProtocolFPSLayer::Fire(Protocol::Noise& noise)
     --m_Ammo;
     m_FireCooldown = 0.25f;
     m_PlayerMuzzleFlash = kMuzzleDuration;
+    if (m_WeaponAnimator.HasClip("Weapon_Fire"))
+        m_WeaponAnimator.Play("Weapon_Fire", false, 0.03f);
+    else if (m_WeaponAnimator.HasClip("Fire"))
+        m_WeaponAnimator.Play("Fire", false, 0.03f);
+    else if (m_WeaponAnimator.HasClip("Shoot"))
+        m_WeaponAnimator.Play("Shoot", false, 0.03f);
     noise = {true, m_Player, 25.0f, "gunfire"};
-    const glm::vec3 eye = m_Player + glm::vec3(0, m_Crouched ? 0.95f : 1.6f, 0);
+    const glm::vec3 eye = m_Player + glm::vec3(0, m_EyeHeight, 0);
     const glm::vec3 direction = Forward();
     float nearest = 100.0f;
     float blockerDistance;
@@ -505,11 +546,38 @@ void TheProtocolFPSLayer::UpdatePlayer(float dt, Protocol::Noise& noise)
     }
     if (Input::IsKeyJustPressed(GLFW_KEY_R) && m_ReloadTimer <= 0 &&
         m_Ammo < 12 && m_Reserve > 0)
+    {
         m_ReloadTimer = 1.5f;
+        if (m_WeaponAnimator.HasClip("Weapon_Reload"))
+            m_WeaponAnimator.Play("Weapon_Reload", false, 0.06f);
+        else if (m_WeaponAnimator.HasClip("Reload"))
+            m_WeaponAnimator.Play("Reload", false, 0.06f);
+    }
     if (!Input::IsMouseButtonPressed(GLFW_MOUSE_BUTTON_LEFT))
         m_BlockFireUntilReleased = false;
     if (!m_BlockFireUntilReleased && Input::IsMouseButtonPressed(GLFW_MOUSE_BUTTON_LEFT))
         Fire(noise);
+
+    if (m_WeaponModel && m_WeaponModel->IsAnimated())
+    {
+        const std::string& curr = m_WeaponAnimator.GetCurrentClipName();
+        const bool playingAction = m_WeaponAnimator.IsPlaying() &&
+            (curr == "Weapon_Fire" || curr == "Weapon_Reload" || curr == "Fire" || curr == "Reload");
+        if (!playingAction)
+        {
+            const bool moving = glm::length(movement) > 0.001f;
+            const char* targetClip = (moving && sprint && m_WeaponAnimator.HasClip("Weapon_Sprint"))
+                ? "Weapon_Sprint"
+                : (moving && m_WeaponAnimator.HasClip("Weapon_Walk"))
+                    ? "Weapon_Walk"
+                    : (m_WeaponAnimator.HasClip("Weapon_Idle") ? "Weapon_Idle" : "Idle");
+            if (m_WeaponAnimator.HasClip(targetClip) &&
+                (curr != targetClip || !m_WeaponAnimator.IsPlaying()))
+            {
+                m_WeaponAnimator.Play(targetClip, true, 0.08f);
+            }
+        }
+    }
 }
 
 void TheProtocolFPSLayer::RenderWeapons(const glm::mat4& view, const glm::mat4& projection)
@@ -525,14 +593,14 @@ void TheProtocolFPSLayer::RenderWeapons(const glm::mat4& view, const glm::mat4& 
             const float flash = std::clamp(soldier.hitFlash / 0.3f, 0.0f, 1.0f);
             const glm::vec3 color = glm::mix(glm::vec3(0.35f, 0.4f, 0.25f),
                                              glm::vec3(1.0f, 0.04f, 0.03f), flash);
-            DrawBox(*m_WeaponModel, *m_Shader, glm::mat4(1),
+            DrawBox(*m_BoxModel, *m_Shader, glm::mat4(1),
                     soldier.position + glm::vec3(0, 0.9f, 0), {0.7f, 1.8f, 0.5f}, color);
         }
         const float yaw = std::atan2(-soldier.facing.x, -soldier.facing.z);
         glm::mat4 transform = glm::translate(glm::mat4(1), soldier.position + glm::vec3(0, 1.2f, 0));
         transform = glm::rotate(transform, yaw, glm::vec3(0, 1, 0));
         transform = glm::translate(transform, glm::vec3(0.3f, 0, -0.25f));
-        DrawRifle(*m_WeaponModel, *m_Shader, transform, soldier.muzzleFlash > 0);
+        DrawRifle(*m_WeaponModel, *m_BoxModel, *m_Shader, transform, soldier.muzzleFlash > 0);
     }
     for (const Impact& impact : m_Impacts)
     {
@@ -540,8 +608,8 @@ void TheProtocolFPSLayer::RenderWeapons(const glm::mat4& view, const glm::mat4& 
         const glm::vec3 color = impact.soldier ? glm::vec3(1.0f, 0.08f, 0.04f)
                                                : glm::vec3(1.0f, 0.65f, 0.2f);
         const glm::mat4 transform = glm::translate(glm::mat4(1), impact.position);
-        DrawBox(*m_WeaponModel, *m_Shader, transform, {0,0,0}, {size * 2, size * 0.4f, size * 0.4f}, color, color * 0.4f);
-        DrawBox(*m_WeaponModel, *m_Shader, transform, {0,0,0}, {size * 0.4f, size * 2, size * 0.4f}, color, color * 0.4f);
+        DrawBox(*m_BoxModel, *m_Shader, transform, {0,0,0}, {size * 2, size * 0.4f, size * 0.4f}, color, color * 0.4f);
+        DrawBox(*m_BoxModel, *m_Shader, transform, {0,0,0}, {size * 0.4f, size * 2, size * 0.4f}, color, color * 0.4f);
     }
 
     if (m_Health <= 0)
@@ -549,11 +617,11 @@ void TheProtocolFPSLayer::RenderWeapons(const glm::mat4& view, const glm::mat4& 
     glClear(GL_DEPTH_BUFFER_BIT);
     m_Shader->SetMatrix("uView", glm::mat4(1));
     m_Shader->SetVector3("uViewPos", glm::vec3(0));
-    const bool aiming = Input::IsMouseButtonPressed(GLFW_MOUSE_BUTTON_RIGHT);
-    const glm::vec3 offset = aiming ? glm::vec3(0.04f, -0.22f, -0.65f)
-                                    : glm::vec3(0.27f, -0.25f, -0.65f);
-    DrawRifle(*m_WeaponModel, *m_Shader, glm::translate(glm::mat4(1), offset),
-              m_PlayerMuzzleFlash > 0);
+    const glm::vec3 offset = Math::Lerp(glm::vec3(0.09f, -0.10f, -0.35f),
+                                        glm::vec3(0.0f, -0.05f, -0.3f), m_AimBlend);
+
+    DrawRifle(*m_WeaponModel, *m_BoxModel, *m_Shader, glm::translate(glm::mat4(1), offset),
+              m_PlayerMuzzleFlash > 0, &m_WeaponAnimator);
 }
 
 void TheProtocolFPSLayer::OnUpdate(float dt)
@@ -581,16 +649,37 @@ void TheProtocolFPSLayer::OnUpdate(float dt)
         m_Debug = !m_Debug;
 #endif
     if ((m_Health <= 0 || m_Won) && Input::IsKeyJustPressed(GLFW_KEY_ENTER))
+    {
         ResetEncounter();
+        if (m_WeaponAnimator.HasClip("Weapon_Idle"))
+            m_WeaponAnimator.Play("Weapon_Idle", true, 0.0f);
+        else if (m_WeaponAnimator.HasClip("Idle"))
+            m_WeaponAnimator.Play("Idle", true, 0.0f);
+    }
 
     if (!m_Paused)
     {
         m_Feedback.Update(dt);
         m_PlayerMuzzleFlash = std::max(0.0f, m_PlayerMuzzleFlash - dt);
+        m_WeaponAnimator.Update(dt);
+        if (m_WeaponModel && m_WeaponModel->IsAnimated() && !m_WeaponAnimator.IsPlaying())
+        {
+            if (m_WeaponAnimator.HasClip("Weapon_Idle"))
+                m_WeaponAnimator.Play("Weapon_Idle", true, 0.08f);
+            else if (m_WeaponAnimator.HasClip("Idle"))
+                m_WeaponAnimator.Play("Idle", true, 0.08f);
+        }
         for (auto& impact : m_Impacts)
             impact.time -= dt;
         m_Impacts.erase(std::remove_if(m_Impacts.begin(), m_Impacts.end(),
             [](const Impact& impact) { return impact.time <= 0; }), m_Impacts.end());
+    }
+
+    if (!m_Paused && m_Health > 0 && !m_Won)
+    {
+        const bool aiming = Input::IsMouseButtonPressed(GLFW_MOUSE_BUTTON_RIGHT);
+        m_AimBlend = Math::SmoothLerp(m_AimBlend, aiming ? 1.0f : 0.0f, 12.0f, dt);
+        m_EyeHeight = Math::SmoothLerp(m_EyeHeight, m_Crouched ? 0.95f : 1.6f, 10.0f, dt);
     }
 
     if (!m_Paused && m_Health > 0 && !m_Won && StreamedTerrainLoadedAt(m_Player))
@@ -609,7 +698,7 @@ void TheProtocolFPSLayer::OnUpdate(float dt)
         m_Health = std::max(0, m_Health - damage);
         if (damage > 0)
         {
-            m_Feedback.Hit(m_Health <= 0, m_Crouched ? 0.95f : 1.6f);
+            m_Feedback.Hit(m_Health <= 0, m_EyeHeight);
             if (m_Health <= 0)
                 Window::ToggleCursor(true);
         }
@@ -635,8 +724,8 @@ void TheProtocolFPSLayer::OnUpdate(float dt)
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     const float fall = m_Feedback.FallProgress();
     const float eyeHeight = m_Feedback.dying
-        ? glm::mix(m_Feedback.fallStartHeight, 0.25f, fall)
-        : (m_Crouched ? 0.95f : 1.6f);
+        ? Math::Lerp(m_Feedback.fallStartHeight, 0.25f, fall)
+        : m_EyeHeight;
     const glm::vec3 eye = m_Player + glm::vec3(0, eyeHeight, 0);
     const glm::vec3 forward = Forward();
     const glm::vec3 right = glm::normalize(glm::cross(forward, glm::vec3(0, 1, 0)));
@@ -644,7 +733,7 @@ void TheProtocolFPSLayer::OnUpdate(float dt)
     const float roll = glm::radians(65.0f) * fall;
     const glm::vec3 up = upright * std::cos(roll) + right * std::sin(roll);
     const glm::mat4 view = glm::lookAt(eye, eye + forward, up);
-    const float fov = Input::IsMouseButtonPressed(GLFW_MOUSE_BUTTON_RIGHT) ? 42.0f : 65.0f;
+    const float fov = Math::Lerp(65.0f, 42.0f, m_AimBlend);
     const float farPlane = m_TerrainStreamer
         ? std::max(200.0f, m_Terrain.terrain->viewDistance +
                    1.5f * m_Terrain.terrain->size / m_Terrain.terrain->chunks)
@@ -747,7 +836,13 @@ void TheProtocolFPSLayer::OnImGuiRender()
             Window::ToggleCursor(false);
         }
         if (ImGui::Button("Restart encounter"))
+        {
             ResetEncounter();
+            if (m_WeaponAnimator.HasClip("Weapon_Idle"))
+                m_WeaponAnimator.Play("Weapon_Idle", true, 0.0f);
+            else if (m_WeaponAnimator.HasClip("Idle"))
+                m_WeaponAnimator.Play("Idle", true, 0.0f);
+        }
         if (m_Health <= 0 || m_Won)
             ImGui::TextUnformatted("Enter also restarts");
         if (ImGui::Button("Quit"))

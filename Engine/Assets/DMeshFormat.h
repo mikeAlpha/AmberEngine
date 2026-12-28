@@ -5,19 +5,22 @@
 #include <string>
 #include <vector>
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 namespace DMesh
 {
     constexpr char MAGIC[4] = { 'D', 'M', 'S', 'H' };
-    constexpr uint32_t VERSION = 1;
+    constexpr uint32_t VERSION = 2;
+    constexpr uint32_t MIN_SUPPORTED_VERSION = 1;
 
     enum Flags : uint32_t
     {
-        FLAG_NONE        = 0,
-        FLAG_HAS_NORMALS = 1u << 0,
-        FLAG_HAS_UVS     = 1u << 1,
-        FLAG_HAS_COLORS  = 1u << 2,
-        FLAG_FLAT_SHADED = 1u << 3
+        FLAG_NONE          = 0,
+        FLAG_HAS_NORMALS   = 1u << 0,
+        FLAG_HAS_UVS       = 1u << 1,
+        FLAG_HAS_COLORS    = 1u << 2,
+        FLAG_FLAT_SHADED   = 1u << 3,
+        FLAG_HAS_ANIMATION = 1u << 4
     };
 
     enum SocketTag : uint32_t
@@ -72,12 +75,55 @@ namespace DMesh
         float u, v;
         float r, g, b;
     };
+
+    struct FileAnimNode
+    {
+        char name[32];
+        int32_t parentIndex;
+        float restPosition[3];
+        float restRotation[4]; // x, y, z, w
+        float restScale[3];
+    };
+
+    struct FileAnimClipHeader
+    {
+        char name[32];
+        float duration;
+        float fps;
+        uint32_t trackCount;
+        uint32_t flags;
+    };
+
+    struct FileAnimTrackHeader
+    {
+        int32_t nodeIndex;
+        uint32_t posKeyCount;
+        uint32_t rotKeyCount;
+        uint32_t scaleKeyCount;
+    };
+
+    struct FileVec3Key
+    {
+        float time;
+        float value[3];
+    };
+
+    struct FileQuatKey
+    {
+        float time;
+        float value[4]; // x, y, z, w
+    };
 #pragma pack(pop)
 
     static_assert(sizeof(FileHeader) == 64, "DMesh::FileHeader must be 64 bytes");
     static_assert(sizeof(FileSubmesh) == 96, "DMesh::FileSubmesh must be 96 bytes");
     static_assert(sizeof(FileSocket) == 72, "DMesh::FileSocket must be 72 bytes");
     static_assert(sizeof(PackedVertex) == 44, "DMesh::PackedVertex must be 44 bytes");
+    static_assert(sizeof(FileAnimNode) == 76, "DMesh::FileAnimNode must be 76 bytes");
+    static_assert(sizeof(FileAnimClipHeader) == 48, "DMesh::FileAnimClipHeader must be 48 bytes");
+    static_assert(sizeof(FileAnimTrackHeader) == 16, "DMesh::FileAnimTrackHeader must be 16 bytes");
+    static_assert(sizeof(FileVec3Key) == 16, "DMesh::FileVec3Key must be 16 bytes");
+    static_assert(sizeof(FileQuatKey) == 20, "DMesh::FileQuatKey must be 20 bytes");
 
     inline void CopyFixedString(char* dst, size_t dstSize, const std::string& src)
     {
@@ -121,6 +167,45 @@ namespace DMesh
         uint32_t indexCount = 0;
         glm::vec3 boundsMin{ 0.0f };
         glm::vec3 boundsMax{ 0.0f };
+        int32_t nodeIndex = -1;
+    };
+
+    struct AnimNode
+    {
+        std::string name;
+        int32_t parentIndex = -1;
+        glm::vec3 restPosition{ 0.0f };
+        glm::quat restRotation{ 1.0f, 0.0f, 0.0f, 0.0f };
+        glm::vec3 restScale{ 1.0f };
+    };
+
+    struct AnimVec3Key
+    {
+        float time = 0.0f;
+        glm::vec3 value{ 0.0f };
+    };
+
+    struct AnimQuatKey
+    {
+        float time = 0.0f;
+        glm::quat value{ 1.0f, 0.0f, 0.0f, 0.0f };
+    };
+
+    struct AnimTrack
+    {
+        int32_t nodeIndex = -1;
+        std::vector<AnimVec3Key> positionKeys;
+        std::vector<AnimQuatKey> rotationKeys;
+        std::vector<AnimVec3Key> scaleKeys;
+    };
+
+    struct AnimClip
+    {
+        std::string name;
+        float duration = 0.0f;
+        float fps = 30.0f;
+        uint32_t flags = 0;
+        std::vector<AnimTrack> tracks;
     };
 
     struct AssetMeta
@@ -129,6 +214,7 @@ namespace DMesh
         std::string meshFile;
         std::string category = "prop";
         std::string author = "dmesh_compiler";
+        bool animated = false;
         std::string tag = "solid";
         bool solid = true;
         std::string collider = "aabb";
@@ -140,6 +226,7 @@ namespace DMesh
         glm::vec3 boundsMax{ 0.0f };
         std::vector<MaterialMeta> materials;
         std::vector<SocketMeta> sockets;
+        std::vector<std::string> animationClips;
     };
 
     struct CPUAsset
@@ -151,7 +238,14 @@ namespace DMesh
         std::vector<uint32_t> indices;
         std::vector<SubmeshData> submeshes;
         std::vector<SocketMeta> sockets;
+        std::vector<AnimNode> animNodes;
+        std::vector<AnimClip> animClips;
         AssetMeta meta;
+
+        bool IsAnimated() const
+        {
+            return meta.animated || (flags & FLAG_HAS_ANIMATION) != 0 || !animNodes.empty() || !animClips.empty();
+        }
     };
 
     inline const char* SocketTagToString(uint32_t tag)

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="2">
+  <Info name="AK-74M" mesh="AK-74M.dmesh" category="prop" author="blender_export_dmesh" animated="true"/>
+  <Stats vertices="30414" triangles="10138" submeshes="6" sockets="1" nodes="2" clips="5"/>
+  <Bounds min="-0.049 -0.274 -0.066" max="0.026 0.711 0.203"/>
+  <Physics solid="true" collider="aabb" tag="solid"/>
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0"/>
+  <Materials>
+    <Material name="finish" color="0.047 0.047 0.047" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.25"/>
+    <Material name="finish_milled" color="0.157 0.157 0.157" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.35"/>
+    <Material name="polymer mag" color="0.013 0.008 0.006" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.23"/>
+    <Material name="polymer_furniture" color="0.010 0.010 0.010" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.74"/>
+    <Material name="bakelite" color="0.013 0.007 0.007" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.33"/>
+    <Material name="bakelite_rough" color="0.013 0.007 0.007" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.38"/>
+  </Materials>
+  <Sockets>
+    <Socket name="Weapon_Anim_CTRL" tag="generic" pos="0.012 -0.181 0.022" rot="-0.698 1.187 0.332" scale="1.000 1.000 1.000"/>
+  </Sockets>
+  <Animations>
+    <Clip name="Weapon_Fire" duration="0.458" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Idle" duration="2.000" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Reload" duration="2.458" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Sprint" duration="1.000" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Walk" duration="1.000" fps="24.0" tracks="2"/>
+  </Animations>
+</DepthsAsset>

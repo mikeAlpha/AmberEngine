@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="AK-74M" mesh="AK-74M.dmesh" category="prop" author="blender_export_dmesh"/>
+  <Stats vertices="30420" triangles="10140" submeshes="31" sockets="0"/>
+  <Bounds min="-0.026 -0.216 -0.530" max="0.049 0.053 0.454"/>
+  <Physics solid="true" collider="aabb" tag="solid"/>
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0"/>
+  <Materials>
+    <Material name="finish" color="0.047 0.047 0.047" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.25"/>
+    <Material name="finish_milled" color="0.157 0.157 0.157" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.35"/>
+    <Material name="polymer mag" color="0.013 0.008 0.006" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.23"/>
+    <Material name="polymer_furniture" color="0.010 0.010 0.010" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.74"/>
+    <Material name="bakelite" color="0.013 0.007 0.007" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.33"/>
+    <Material name="bakelite_rough" color="0.013 0.007 0.007" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.38"/>
+  </Materials>
+  <Sockets/>
+</DepthsAsset>

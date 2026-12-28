@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<DepthsAsset format="dmesh" version="1">
-  <Info name="pickaxe_2" mesh="pickaxe_2.dmesh" category="viewmodel" author="TheDepths" />
+<DepthsAsset format="dmesh" version="2">
+  <Info name="pickaxe_2" mesh="pickaxe_2.dmesh" category="viewmodel" author="TheDepths" animated="false" />
   <Stats vertices="276" triangles="92" submeshes="3" sockets="1" />
   <Bounds min="-0.048 -0.060 -0.406" max="0.048 0.772 0.250" />
   <Physics solid="false" collider="aabb" tag="weapon" />

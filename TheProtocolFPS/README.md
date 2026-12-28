@@ -23,6 +23,8 @@ For the streamed 4000 × 4000 world, run `.\TheProtocolFPS\TheProtocolFPS-debug\
 
 WASD moves; mouse looks; Shift sprints; Ctrl crouches; left mouse fires; right mouse aims; R reloads; Escape opens the pause menu. Use its restart button at any time, or restart from the death/completion menu with the button or Enter. F2 displays AI state, clue source, last known area and current destination in Debug builds. Noise and nearby searching are currently communicated with text, not audio.
 
+The player and soldiers use `AK-74M.dmesh`; placeholder enemy bodies, muzzle flashes, and impacts use `greybox_cube.dmesh`. The rifle is drawn at its exported scale, with its barrel toward local negative Z. The player viewmodel offsets for hip fire and aiming are in `RenderWeapons` in `src/TheProtocolFPSLayer.cpp`; the muzzle flash offset in `DrawRifle` is specific to this mesh. Adjust these offsets if replacing it with a mesh with a different origin or orientation.
+
 The game HUD shows FPS and this process's CPU usage in Debug and Release. CPU includes all game threads and is normalized across logical processors (100% means all logical processors are fully occupied by the game). Both values are averaged over roughly half a second; `--` appears while the first sample is collected.
 
 ## Scene editing

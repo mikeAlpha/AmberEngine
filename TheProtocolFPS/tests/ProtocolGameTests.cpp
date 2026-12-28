@@ -9,6 +9,7 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <chrono>
 #include <iostream>
@@ -28,6 +29,34 @@ static std::vector<unsigned char> Pixels()
     glReadPixels(0, 0, 320, 180, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
     Require(glGetError() == GL_NO_ERROR, "Could not read the game frame");
     return pixels;
+}
+
+struct WeaponCoverage
+{
+    size_t count = 0;
+    int minX = 320;
+    int maxX = -1;
+    int minY = 180;
+    int maxY = -1;
+};
+
+static WeaponCoverage ViewmodelCoverage()
+{
+    std::vector<float> depth(320 * 180);
+    glReadPixels(0, 0, 320, 180, GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
+    Require(glGetError() == GL_NO_ERROR, "Could not read the viewmodel depth");
+    WeaponCoverage coverage;
+    for (int y = 0; y < 180; ++y)
+        for (int x = 0; x < 320; ++x)
+            if (depth[y * 320 + x] < 1.0f)
+            {
+                ++coverage.count;
+                coverage.minX = std::min(coverage.minX, x);
+                coverage.maxX = std::max(coverage.maxX, x);
+                coverage.minY = std::min(coverage.minY, y);
+                coverage.maxY = std::max(coverage.maxY, y);
+            }
+    return coverage;
 }
 
 static bool RenderMenu(TheProtocolFPSLayer& layer)
@@ -98,6 +127,16 @@ int main(int argc, char** argv)
                 "Game HUD did not display live FPS and CPU readings");
         layer.OnUpdate(0);
         const auto initial = Pixels();
+        const auto hip = ViewmodelCoverage();
+        Require(hip.count > 700 && hip.minX > 160 && hip.maxX - hip.minX > 40 &&
+                hip.maxY - hip.minY > 30, "Hip-fire weapon is too small, flat, or misplaced");
+        Input::SetMouseButton(GLFW_MOUSE_BUTTON_RIGHT, true);
+        layer.OnUpdate(0);
+        const auto aimed = ViewmodelCoverage();
+        Require(aimed.count > 500 && aimed.minX < 160 && aimed.maxX > 160 &&
+                aimed.maxY - aimed.minY > 30, "Aimed weapon is too small or not centered");
+        Input::SetMouseButton(GLFW_MOUSE_BUTTON_RIGHT, false);
+        layer.OnUpdate(0);
         Input::SetMouseButton(GLFW_MOUSE_BUTTON_LEFT, true);
         layer.OnUpdate(0);
         const auto fired = Pixels();
@@ -105,6 +144,17 @@ int main(int argc, char** argv)
         for (size_t i = 0; i < initial.size(); ++i)
             changed += initial[i] != fired[i];
         Require(changed > 100, "Firing did not render visible feedback");
+        size_t muzzlePixels = 0;
+        for (int y = 0; y < 90; ++y)
+            for (int x = 160; x < 280; ++x)
+            {
+                const size_t i = static_cast<size_t>(y * 320 + x) * 4;
+                if (fired[i] > 100 && fired[i] > fired[i + 1] * 1.3f &&
+                    fired[i + 1] > fired[i + 2] * 1.2f &&
+                    fired[i] > initial[i] + 30)
+                    ++muzzlePixels;
+            }
+        Require(muzzlePixels > 10, "Firing did not render the weapon muzzle flash");
         size_t redHitPixels = 0;
         for (int y = 75; y < 105; ++y)
             for (int x = 145; x < 175; ++x)

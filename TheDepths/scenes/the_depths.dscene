@@ -433,7 +433,7 @@
     </Object>
     <Object name="pickaxe-viewmodel" visible="true">
       <Component type="Transform" position="0 0 0" rotation="0 0 0" scale="0.680000007 0.680000007 0.680000007" />
-      <Component type="Render" asset="pickaxe_2.dmesh" useDMeshEmissive="true" renderInScene="false" diffuse="1 1 1" />
+      <Component type="Render" asset="AK-74M.dmesh" useDMeshEmissive="true" renderInScene="false" diffuse="1 1 1" />
     </Object>
     <Object name="minecart (2)" visible="true">
       <Component type="Transform" position="3.79387951 0 4.20340633" rotation="0 0 0" scale="1 1 1" />

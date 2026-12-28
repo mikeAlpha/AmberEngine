@@ -6,12 +6,14 @@
 #include <glm/glm.hpp>
 
 class DMeshModel;
+class DMeshAnimator;
 
 class RenderComponent : public Component
 {
 public:
     Mesh* MeshPtr = nullptr;
     DMeshModel* DMeshPtr = nullptr;
+    DMeshAnimator* AnimatorPtr = nullptr;
     Shader* ShaderPtr = nullptr;
     std::string AssetPath;
     bool UseDMeshEmissive = true;

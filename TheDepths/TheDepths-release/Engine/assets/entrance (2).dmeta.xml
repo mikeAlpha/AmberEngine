@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="1">
+  <Info name="entrance" mesh="entrance.dmesh" category="prop" author="blender_export_dmesh"/>
+  <Stats vertices="6804" triangles="2268" submeshes="11" sockets="0"/>
+  <Bounds min="-1.829 -0.000 -6.677" max="1.874 3.535 -4.697"/>
+  <Physics solid="true" collider="aabb" tag="solid"/>
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0"/>
+  <Materials>
+    <Material name="Oak_Honey.001" color="0.281 0.078 0.017" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.62"/>
+    <Material name="Oak_Warm.001" color="0.214 0.051 0.009" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.67"/>
+    <Material name="Oak_Light.001" color="0.342 0.105 0.025" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.60"/>
+    <Material name="Forged_Iron.001" color="0.075 0.089 0.105" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.43"/>
+    <Material name="Iron_Edge.001" color="0.155 0.180 0.210" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.33"/>
+    <Material name="Cave_Stone_Warm.001" color="0.047 0.040 0.032" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.87"/>
+    <Material name="Cave_Stone_Grey.001" color="0.041 0.039 0.037" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.87"/>
+    <Material name="Cave_Stone_Light.001" color="0.058 0.053 0.044" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.87"/>
+    <Material name="Cave_Stone_Dark.001" color="0.032 0.029 0.026" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.87"/>
+    <Material name="Cave_Stone_Ochre.001" color="0.050 0.042 0.031" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.87"/>
+    <Material name="Cave_Stone_Cool.001" color="0.041 0.043 0.046" emissive="0.000 0.000 0.000" emissiveStrength="1.00" roughness="0.87"/>
+  </Materials>
+  <Sockets/>
+</DepthsAsset>

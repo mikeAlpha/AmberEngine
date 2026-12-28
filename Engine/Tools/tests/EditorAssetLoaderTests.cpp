@@ -1,4 +1,5 @@
 #include "../EditorAssetLoader.h"
+#include "Assets/DMeshLoader.h"
 
 #include <chrono>
 #include <cmath>
@@ -174,6 +175,62 @@ int main(int argc, char** argv)
         fs::remove(DMeshIO::DefaultMetaPath(source.string()));
         fs::remove(bareSource);
         fs::remove(source);
+
+        // Verify static vs animated .dmesh + .dmeta.xml round-trip
+        {
+            DMesh::CPUAsset staticAsset;
+            staticAsset.vertices = {
+                { 0.0f, 0.0f, 0.0f, 0, 1, 0, 0, 0, 1, 1, 1 },
+                { 1.0f, 0.0f, 0.0f, 0, 1, 0, 1, 0, 1, 1, 1 },
+                { 0.0f, 1.0f, 0.0f, 0, 1, 0, 0, 1, 1, 1, 1 }
+            };
+            staticAsset.indices = { 0, 1, 2 };
+            const fs::path staticPath = scratch / "static_test.dmesh";
+            std::string err;
+            Require(DMeshIO::SaveCPU(staticAsset, staticPath.string(), "", &err),
+                    "Failed to save static test dmesh");
+            DMesh::AssetMeta staticMeta;
+            Require(DMeshIO::LoadMetaXML(DMeshIO::DefaultMetaPath(staticPath.string()), staticMeta, &err),
+                    "Failed to load static test meta xml");
+            Require(!staticMeta.animated, "Static mesh should have animated=false in XML");
+            fs::remove(DMeshIO::DefaultMetaPath(staticPath.string()));
+            fs::remove(staticPath);
+
+            DMesh::CPUAsset animAsset = staticAsset;
+            animAsset.submeshes.push_back({ "Bolt", "default", 0, 3, {}, {}, 1 });
+            animAsset.animNodes.push_back({ "Weapon_Anim_ctrl", -1, { 0, 0, 0 }, { 1, 0, 0, 0 }, { 1, 1, 1 } });
+            animAsset.animNodes.push_back({ "Bolt", 0, { 0, 0, 0 }, { 1, 0, 0, 0 }, { 1, 1, 1 } });
+            DMesh::AnimClip clip;
+            clip.name = "Fire";
+            clip.duration = 0.5f;
+            clip.fps = 30.0f;
+            DMesh::AnimTrack track;
+            track.nodeIndex = 1;
+            track.positionKeys = { { 0.0f, { 0.0f, 0.0f, 0.0f } }, { 0.5f, { 0.0f, 0.0f, 0.2f } } };
+            clip.tracks.push_back(std::move(track));
+            animAsset.animClips.push_back(std::move(clip));
+
+            const fs::path animPath = scratch / "anim_test.dmesh";
+            Require(DMeshIO::SaveCPU(animAsset, animPath.string(), "", &err),
+                    "Failed to save animated test dmesh");
+
+            DMesh::CPUAsset loadedAnim;
+            Require(DMeshIO::LoadCPU(animPath.string(), loadedAnim, "", &err),
+                    "Failed to load animated test dmesh");
+            Require(loadedAnim.IsAnimated() && loadedAnim.meta.animated,
+                    "Animated mesh should have animated=true");
+            Require(loadedAnim.animNodes.size() == 2 && loadedAnim.animClips.size() == 1,
+                    "Animated mesh nodes/clips count mismatch");
+            Require(loadedAnim.submeshes.size() == 1 && loadedAnim.submeshes[0].nodeIndex == 1,
+                    "Animated submesh nodeIndex mismatch");
+            Require(loadedAnim.meta.animationClips.size() == 1 &&
+                    loadedAnim.meta.animationClips[0] == "Fire",
+                    "Animated mesh XML clip list mismatch");
+
+            fs::remove(DMeshIO::DefaultMetaPath(animPath.string()));
+            fs::remove(animPath);
+        }
+
         fs::remove(sourceDir);
         fs::remove(assetDir);
         fs::remove(scratch);
