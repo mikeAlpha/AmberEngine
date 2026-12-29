@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DepthsAsset format="dmesh" version="2">
+  <Info name="Glock17" mesh="Glock17.dmesh" category="prop" author="blender_export_dmesh" animated="true"/>
+  <Stats vertices="6957" triangles="2319" submeshes="11" sockets="1" nodes="2" clips="10"/>
+  <Bounds min="-0.160 -0.121 -0.019" max="0.071 0.038 0.016"/>
+  <Physics solid="true" collider="aabb" tag="solid"/>
+  <Gameplay mineable="false" maxHits="3" oreValue="1" noiseRadius="0.0"/>
+  <Materials>
+    <Material name="Material" color="0.650 0.650 0.650" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85"/>
+    <Material name="Material.007" color="0.650 0.650 0.650" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85"/>
+    <Material name="Material.009" color="0.650 0.650 0.650" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85"/>
+    <Material name="Material.010" color="0.650 0.650 0.650" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85"/>
+    <Material name="Material.004" color="0.650 0.650 0.650" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85"/>
+    <Material name="Material.006" color="0.650 0.650 0.650" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85"/>
+    <Material name="Material.005" color="0.650 0.650 0.650" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85"/>
+    <Material name="Material.008" color="0.650 0.650 0.650" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85"/>
+    <Material name="Material.002" color="0.650 0.650 0.650" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85"/>
+    <Material name="Material.003" color="0.650 0.650 0.650" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85"/>
+    <Material name="Material.001" color="0.650 0.650 0.650" emissive="0.000 0.000 0.000" emissiveStrength="0.00" roughness="0.85"/>
+  </Materials>
+  <Sockets>
+    <Socket name="Pistol_Anim_CTRL" tag="generic" pos="-0.001 -0.040 0.045" rot="-0.698 1.187 0.332" scale="1.000 1.000 1.000"/>
+  </Sockets>
+  <Animations>
+    <Clip name="Weapon_Anim_CTRL|Weapon_Fire" duration="0.458" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Anim_CTRL|Weapon_Idle" duration="2.000" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Anim_CTRL|Weapon_Reload" duration="2.458" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Anim_CTRL|Weapon_Sprint" duration="1.000" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Anim_CTRL|Weapon_Walk" duration="1.000" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Fire" duration="0.458" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Idle" duration="2.000" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Reload" duration="2.458" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Sprint" duration="1.000" fps="24.0" tracks="2"/>
+    <Clip name="Weapon_Walk" duration="1.000" fps="24.0" tracks="2"/>
+  </Animations>
+</DepthsAsset>

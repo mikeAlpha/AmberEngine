@@ -1,6 +1,10 @@
 add_executable(TheProtocolFPS
     src/main.cpp
     src/TheProtocolFPSLayer.cpp
+    src/InputManager.cpp
+    src/Inventory.cpp
+    src/PlayerController.cpp
+    src/UIHandler.cpp
     src/ProtocolAI.cpp
     src/ProtocolPerformance.cpp
     src/ProtocolSectors.cpp
@@ -49,6 +53,10 @@ add_executable(ProtocolGameTests EXCLUDE_FROM_ALL
     src/ProtocolSectors.cpp
     src/ProtocolTerrain.cpp
     src/TheProtocolFPSLayer.cpp
+    src/InputManager.cpp
+    src/Inventory.cpp
+    src/PlayerController.cpp
+    src/UIHandler.cpp
     tests/ProtocolGameTests.cpp
 )
 target_link_libraries(ProtocolGameTests PRIVATE Engine)
