@@ -18,7 +18,7 @@ std::vector<WeaponDefinition> DefaultWeaponLoadout()
     wepo2.name = "Glock17";
     wepo2.assetPath = "Glock17.dmesh";
     wepo2.magazineCapacity = 12;
-    wepo2.aimOffset = {0.0f, -0.038f, -0.3f};
+    wepo2.aimOffset = {0.0f, 0.005f, -0.3f};
     wepo2.muzzleOffset = {0.0f, 0.0f, -0.38f};
 
     return {wepo1, wepo2};

@@ -403,26 +403,75 @@ bool TerrainComponent::GenerateChunk(int chunkX, int chunkZ, DMesh::CPUAsset& ou
         return false;
     }
     DMesh::CPUAsset asset;
-    asset.flags = DMesh::FLAG_HAS_NORMALS | DMesh::FLAG_HAS_COLORS | DMesh::FLAG_FLAT_SHADED;
+    asset.flags = DMesh::FLAG_HAS_NORMALS | DMesh::FLAG_HAS_COLORS;
     asset.meta.name = "terrain";
     asset.meta.category = "environment";
-    auto triangle = [&](glm::vec3 a, glm::vec3 b, glm::vec3 c, const glm::vec3& color) {
-        Triangle(asset, a, b, c, color);
-    };
     auto box = [&](glm::vec3 lo, glm::vec3 hi, glm::vec3 color) { Box(asset, lo, hi, color); };
-    for (int z = chunkZ * subdivisions; z < (chunkZ + 1) * subdivisions; ++z)
+
+    const int resolution = GridResolution();
+    const float step = size / resolution;
+    const int firstX = chunkX * subdivisions;
+    const int firstZ = chunkZ * subdivisions;
+    const int vertexSide = subdivisions + 1;
+    std::vector<uint32_t> grid(static_cast<size_t>(vertexSide) * vertexSide);
+
+    for (int localZ = 0; localZ <= subdivisions; ++localZ)
     {
         if (cancelled && cancelled())
             return false;
-        for (int x = chunkX * subdivisions; x < (chunkX + 1) * subdivisions; ++x)
+        const int gridZ = firstZ + localZ;
+        const float z = -size * 0.5f + gridZ * step;
+        for (int localX = 0; localX <= subdivisions; ++localX)
         {
-            std::array<glm::vec3, 4> vertices;
-            if (!GetCellVertices(x, z, vertices))
-                return false;
-            triangle(vertices[0], vertices[2], vertices[1], GroundColor(vertices[0], vertices[2], vertices[1]));
-            triangle(vertices[0], vertices[3], vertices[2], GroundColor(vertices[0], vertices[3], vertices[2]));
+            const int gridX = firstX + localX;
+            const float x = -size * 0.5f + gridX * step;
+            const float y = VertexHeight(x, z);
+
+            const int leftGridX = std::max(0, gridX - 1);
+            const int rightGridX = std::min(resolution, gridX + 1);
+            const int frontGridZ = std::max(0, gridZ - 1);
+            const int backGridZ = std::min(resolution, gridZ + 1);
+            const float leftX = -size * 0.5f + leftGridX * step;
+            const float rightX = -size * 0.5f + rightGridX * step;
+            const float frontZ = -size * 0.5f + frontGridZ * step;
+            const float backZ = -size * 0.5f + backGridZ * step;
+            const float dhdx = (VertexHeight(rightX, z) - VertexHeight(leftX, z)) /
+                               (rightX - leftX);
+            const float dhdz = (VertexHeight(x, backZ) - VertexHeight(x, frontZ)) /
+                               (backZ - frontZ);
+            const glm::vec3 normal = glm::normalize(glm::vec3(-dhdx, 1.0f, -dhdz));
+
+            const float nextX = std::min(x + step, size * 0.5f);
+            const float nextZ = std::min(z + step, size * 0.5f);
+            const glm::vec3 a(x, y, z);
+            const glm::vec3 b(nextX, VertexHeight(nextX, z), z);
+            const glm::vec3 c(x, VertexHeight(x, nextZ), nextZ);
+            const glm::vec3 color = GroundColor(a, b, c);
+
+            const uint32_t vertexIndex = static_cast<uint32_t>(asset.vertices.size());
+            grid[static_cast<size_t>(localZ) * vertexSide + localX] = vertexIndex;
+            asset.vertices.push_back({x, y, z, normal.x, normal.y, normal.z,
+                                      0, 0, color.r, color.g, color.b});
         }
     }
+
+    for (int localZ = 0; localZ < subdivisions; ++localZ)
+    {
+        for (int localX = 0; localX < subdivisions; ++localX)
+        {
+            const uint32_t a = grid[static_cast<size_t>(localZ) * vertexSide + localX];
+            const uint32_t b = grid[static_cast<size_t>(localZ) * vertexSide + localX + 1];
+            const uint32_t c = grid[static_cast<size_t>(localZ + 1) * vertexSide + localX + 1];
+            const uint32_t d = grid[static_cast<size_t>(localZ + 1) * vertexSide + localX];
+            asset.indices.push_back(a);
+            asset.indices.push_back(c);
+            asset.indices.push_back(b);
+            asset.indices.push_back(a);
+            asset.indices.push_back(d);
+            asset.indices.push_back(c);
+        }
+    }
+
     if (decorations)
     {
         size_t treeIndex = 0;
